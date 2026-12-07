@@ -51,7 +51,7 @@ public class StudentInterface extends JFrame {
     private final JTextArea trainingSummaryArea = new JTextArea(6, 60);
 
     // Student profile inputs
-    private final JSpinner cgpaSpinner = new JSpinner(new SpinnerNumberModel(7.5, 0.0, 10.0, 0.1));
+    private final JSpinner gpaSpinner = new JSpinner(new SpinnerNumberModel(3.0, 0.0, 4.0, 0.05));
     private final JSpinner internshipsSpinner = new JSpinner(new SpinnerNumberModel(1, 0, 10, 1));
     private final JSpinner projectsSpinner = new JSpinner(new SpinnerNumberModel(2, 0, 10, 1));
     private final JSpinner aptitudeSpinner = new JSpinner(new SpinnerNumberModel(75.0, 0.0, 100.0, 1.0));
@@ -187,8 +187,8 @@ public class StudentInterface extends JFrame {
 
     private JPanel buildProfilePanel() {
         JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-        form.add(new JLabel("CGPA (0-10):"));
-        form.add(cgpaSpinner);
+        form.add(new JLabel("GPA (0-4.0):"));
+        form.add(gpaSpinner);
         form.add(new JLabel("Internships:"));
         form.add(internshipsSpinner);
         form.add(new JLabel("Projects:"));
@@ -354,7 +354,7 @@ public class StudentInterface extends JFrame {
     // ------------------------------------------------------------------ Helpers
 
     private StudentProfile readProfile() {
-        JSpinner[] spinners = {cgpaSpinner, internshipsSpinner, projectsSpinner, aptitudeSpinner, softSkillsSpinner};
+        JSpinner[] spinners = {gpaSpinner, internshipsSpinner, projectsSpinner, aptitudeSpinner, softSkillsSpinner};
         for (JSpinner spinner : spinners) {
             try {
                 spinner.commitEdit(); // use typed text even if the field still has focus
@@ -363,7 +363,7 @@ public class StudentInterface extends JFrame {
             }
         }
         return new StudentProfile("GUI",
-                ((Number) cgpaSpinner.getValue()).doubleValue(),
+                ((Number) gpaSpinner.getValue()).doubleValue(),
                 ((Number) internshipsSpinner.getValue()).intValue(),
                 ((Number) projectsSpinner.getValue()).intValue(),
                 ((Number) aptitudeSpinner.getValue()).doubleValue(),

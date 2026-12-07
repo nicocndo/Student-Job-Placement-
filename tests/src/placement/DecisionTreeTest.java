@@ -35,18 +35,18 @@ class DecisionTreeTest {
     }
 
     @Test
-    void findBestSplitChoosesCgpaWithPerfectSeparation() {
+    void findBestSplitChoosesGpaWithPerfectSeparation() {
         DecisionTree.Split split = new DecisionTree(5, 2).findBestSplit(records);
 
-        assertEquals(StudentProfile.featureIndex(StudentProfile.CGPA), split.getFeatureIndex());
-        assertEquals(7.7, split.getThreshold(), DELTA); // midpoint of 7.4 and 8.0
+        assertEquals(StudentProfile.featureIndex(StudentProfile.GPA), split.getFeatureIndex());
+        assertEquals(3.08, split.getThreshold(), DELTA); // midpoint of 2.96 and 3.2
         assertEquals(0.5, split.getGain(), DELTA);      // parent Gini 0.5 -> children 0
     }
 
     @Test
     void findBestSplitReturnsNullWhenAllValuesAreEqual() {
-        StudentProfile same = new StudentProfile(7.0, 1, 1, 70, 4.0, true);
-        StudentProfile sameOther = new StudentProfile(7.0, 1, 1, 70, 4.0, false);
+        StudentProfile same = new StudentProfile(2.8, 1, 1, 70, 4.0, true);
+        StudentProfile sameOther = new StudentProfile(2.8, 1, 1, 70, 4.0, false);
         assertNull(new DecisionTree(5, 2).findBestSplit(List.of(same, sameOther)));
     }
 
@@ -59,7 +59,7 @@ class DecisionTreeTest {
             int expected = p.isPlaced() ? PlacementModel.PLACED : PlacementModel.NOT_PLACED;
             assertEquals(expected, tree.predict(p.toFeatureArray()), "Wrong prediction for " + p);
         }
-        assertEquals(1, tree.getDepth()); // one CGPA split is enough
+        assertEquals(1, tree.getDepth()); // one GPA split is enough
     }
 
     @Test

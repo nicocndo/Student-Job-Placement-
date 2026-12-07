@@ -16,25 +16,25 @@ class PlacementSimulationServiceTest {
 
     @BeforeEach
     void setUp() {
-        // Fake model: probability = CGPA / 10, so results are easy to check
-        predictionService = new PlacementPredictionService(new TestData.CgpaModel(true));
+        // Fake model: probability = GPA / 4, so results are easy to check
+        predictionService = new PlacementPredictionService(new TestData.GpaModel(true));
         service = new PlacementSimulationService(predictionService);
-        profile = new StudentProfile(7.0, 1, 2, 75, 4.0);
+        profile = new StudentProfile(2.8, 1, 2, 75, 4.0);
         service.setStudentProfile(profile);
     }
 
     @Test
     void simulateCreatesOneScenarioPerValue() {
         PlacementSimulationService custom = new PlacementSimulationService(predictionService,
-                new SimulationConfiguration(Map.of(StudentProfile.CGPA, List.<Object>of(6.0, 8.0, 9.0))));
+                new SimulationConfiguration(Map.of(StudentProfile.GPA, List.<Object>of(2.4, 3.2, 3.6))));
         custom.setStudentProfile(profile);
 
-        SimulationResult result = custom.simulate(StudentProfile.CGPA);
+        SimulationResult result = custom.simulate(StudentProfile.GPA);
 
         assertEquals(0.7, result.getOriginalProbability(), DELTA);
         List<SimulationScenario> scenarios = result.getScenario();
         assertEquals(3, scenarios.size());
-        assertEquals(8.0, scenarios.get(1).getSimulatedValue());
+        assertEquals(3.2, scenarios.get(1).getSimulatedValue());
         assertEquals(0.8, scenarios.get(1).getPlacementProbability(), DELTA);
         assertEquals(0.1, scenarios.get(1).getDifference(), DELTA);
         assertEquals(-0.1, scenarios.get(0).getDifference(), DELTA);
@@ -43,16 +43,16 @@ class PlacementSimulationServiceTest {
 
     @Test
     void simulateUsesDefaultValues() {
-        SimulationResult result = service.simulate(StudentProfile.CGPA);
-        assertEquals(6, result.getScenario().size()); // 6.5, 7.0, 7.5, 8.0, 8.5, 9.0
+        SimulationResult result = service.simulate(StudentProfile.GPA);
+        assertEquals(7, result.getScenario().size()); // 2.6, 2.8, 3.0, 3.2, 3.4, 3.6, 3.8
     }
 
     @Test
     void originalProfileIsNotChanged() {
-        service.simulate(StudentProfile.CGPA);
+        service.simulate(StudentProfile.GPA);
         service.simulate(StudentProfile.INTERNSHIPS);
 
-        assertEquals(7.0, profile.getGpa(), DELTA);
+        assertEquals(2.8, profile.getGpa(), DELTA);
         assertEquals(1, profile.getInternships());
     }
 
@@ -69,13 +69,13 @@ class PlacementSimulationServiceTest {
         model.train(TestData.toyDataset());
         PlacementSimulationService rfService = new PlacementSimulationService(
                 new PlacementPredictionService(model),
-                new SimulationConfiguration(Map.of(StudentProfile.CGPA, List.<Object>of(6.6, 8.8))));
+                new SimulationConfiguration(Map.of(StudentProfile.GPA, List.<Object>of(2.64, 3.52))));
         rfService.setStudentProfile(TestData.weakStudent());
         double before = model.predictProbability(TestData.weakStudent().toFeatureArray());
 
-        List<SimulationScenario> scenarios = rfService.simulate(StudentProfile.CGPA).getScenario();
+        List<SimulationScenario> scenarios = rfService.simulate(StudentProfile.GPA).getScenario();
 
-        // Raising CGPA to a "placed" level should raise the probability
+        // Raising GPA to a "placed" level should raise the probability
         assertTrue(scenarios.get(1).getPlacementProbability() > scenarios.get(0).getPlacementProbability());
         assertEquals(before, model.predictProbability(TestData.weakStudent().toFeatureArray()), DELTA);
     }
@@ -83,14 +83,14 @@ class PlacementSimulationServiceTest {
     @Test
     void simulateMultipleReturnsAverageChange() {
         List<StudentProfile> students = List.of(
-                new StudentProfile(7.0, 1, 2, 75, 4.0),
-                new StudentProfile(6.0, 0, 1, 65, 3.5));
+                new StudentProfile(2.8, 1, 2, 75, 4.0),
+                new StudentProfile(2.4, 0, 1, 65, 3.5));
 
-        // CGPA +0.5 and +1 internship; CgpaModel only looks at CGPA -> +0.05 for everyone
-        double change = service.simulateMultiple(new double[]{0.5, 1, 0, 0, 0}, students);
+        // GPA +0.2 and +1 internship; GpaModel only looks at GPA -> +0.2 / 4 = +0.05 for everyone
+        double change = service.simulateMultiple(new double[]{0.2, 1, 0, 0, 0}, students);
 
         assertEquals(0.05, change, DELTA);
-        assertEquals(7.0, students.get(0).getGpa(), DELTA); // not modified
+        assertEquals(2.8, students.get(0).getGpa(), DELTA); // not modified
     }
 
     @Test
@@ -115,16 +115,16 @@ class PlacementSimulationServiceTest {
         SimulationConfiguration config = new SimulationConfiguration();
         assertThrows(IllegalArgumentException.class, () -> config.getValue("Height"));
         assertThrows(IllegalArgumentException.class,
-                () -> new SimulationConfiguration(Map.of(StudentProfile.CGPA, List.of())));
+                () -> new SimulationConfiguration(Map.of(StudentProfile.GPA, List.of())));
     }
 
     @Test
     void simulateWithoutProfileOrModelThrows() {
         PlacementSimulationService noProfile = new PlacementSimulationService(predictionService);
-        assertThrows(IllegalStateException.class, () -> noProfile.simulate(StudentProfile.CGPA));
+        assertThrows(IllegalStateException.class, () -> noProfile.simulate(StudentProfile.GPA));
 
         PlacementSimulationService noModel = new PlacementSimulationService(new PlacementPredictionService());
         noModel.setStudentProfile(profile);
-        assertThrows(IllegalStateException.class, () -> noModel.simulate(StudentProfile.CGPA));
+        assertThrows(IllegalStateException.class, () -> noModel.simulate(StudentProfile.GPA));
     }
 }

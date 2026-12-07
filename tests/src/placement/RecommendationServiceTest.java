@@ -28,7 +28,7 @@ class RecommendationServiceTest {
     @Test
     void onlyMatchingRulesProducePersonalizedText() {
         // Only internships (0 < 1) is below its target
-        StudentProfile profile = new StudentProfile(8.5, 0, 3, 90, 4.8);
+        StudentProfile profile = new StudentProfile(3.4, 0, 3, 90, 4.8);
 
         List<String> recommendations = service.generateRecommendation(profile).getRecommendations();
 
@@ -52,14 +52,14 @@ class RecommendationServiceTest {
     @Test
     void displayRecTypeGroupsRulesByAttribute() {
         RecommendationService custom = new RecommendationService(List.of(
-                new RecommendationRule(StudentProfile.CGPA, "<", 8.0, "a"),
-                new RecommendationRule(StudentProfile.CGPA, "<", 7.0, "b"),
+                new RecommendationRule(StudentProfile.GPA, "<", 3.2, "a"),
+                new RecommendationRule(StudentProfile.GPA, "<", 2.8, "b"),
                 new RecommendationRule(StudentProfile.PROJECTS, "<", 2, "c")));
 
         Map<String, List<RecommendationRule>> types = custom.displayRecType();
 
         assertEquals(2, types.size());
-        assertEquals(2, types.get(StudentProfile.CGPA).size());
+        assertEquals(2, types.get(StudentProfile.GPA).size());
         assertEquals(1, types.get(StudentProfile.PROJECTS).size());
     }
 

@@ -12,8 +12,13 @@ tests/src/placement/  JUnit 5 tests (same package as the classes they test)
 pom.xml               Maven build file (only used to compile and to download JUnit)
 ```
 
-The model uses 5 features (CGPA, Internships, Projects, AptitudeTestScore,
+The model uses 5 features (GPA, Internships, Projects, AptitudeTestScore,
 SoftSkillsRating) to predict PlacementStatus (Placed / NotPlaced).
+
+GPA uses the American 4.0 scale. The Kaggle CSV stores an Indian 10-point CGPA, which
+`DataRepository` converts while loading (GPA = CGPA × 0.4, e.g. 8.0 → 3.2). The CSV file
+itself is unchanged. The dataset's GPAs range from 2.6 to 3.64, so the model treats any GPA
+below 2.6 like 2.6 and any GPA above 3.64 like 3.64.
 
 ## Requirements
 

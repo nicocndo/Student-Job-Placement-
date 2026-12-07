@@ -12,7 +12,8 @@ public class StudentProfile implements Serializable {
     private static final long serialVersionUID = 1L;
 
     // Attribute names (same as the CSV column names)
-    public static final String CGPA = "CGPA";
+    /** GPA on the American 4.0 scale (the CSV's 10-point CGPA is converted on load). */
+    public static final String GPA = "GPA";
     public static final String INTERNSHIPS = "Internships";
     public static final String PROJECTS = "Projects";
     public static final String APTITUDE_TEST_SCORE = "AptitudeTestScore";
@@ -21,7 +22,7 @@ public class StudentProfile implements Serializable {
 
     /** The features used by the model, in a fixed order (index 0..4). */
     public static final String[] FEATURE_NAMES = {
-            CGPA, INTERNSHIPS, PROJECTS, APTITUDE_TEST_SCORE, SOFT_SKILLS_RATING
+            GPA, INTERNSHIPS, PROJECTS, APTITUDE_TEST_SCORE, SOFT_SKILLS_RATING
     };
     public static final int NUM_FEATURES = FEATURE_NAMES.length;
 
@@ -98,7 +99,7 @@ public class StudentProfile implements Serializable {
         return features;
     }
 
-    /** Attribute name -> value, e.g. {"CGPA": 7.5, "Internships": 1.0, ...}. */
+    /** Attribute name -> value, e.g. {"GPA": 3.2, "Internships": 1.0, ...}. */
     public Map<String, Double> toAttributeMap() {
         Map<String, Double> map = new LinkedHashMap<>();
         for (int i = 0; i < NUM_FEATURES; i++) {
@@ -127,9 +128,13 @@ public class StudentProfile implements Serializable {
         return new StudentProfile(studentId, gpa, internships, projects, aptitudeScore, softSkillsRating, placed);
     }
 
-    /** Formats 8.0 as "8" and 7.25 as "7.3" (used for display). */
+    /** Formats 4.0 as "4", 3.20 as "3.2" and 3.28 as "3.28" (used for display). */
     public static String formatValue(double value) {
-        return value == Math.rint(value) ? String.valueOf((long) value) : String.format("%.1f", value);
+        if (value == Math.rint(value)) {
+            return String.valueOf((long) value);
+        }
+        String text = String.format("%.2f", value);
+        return text.endsWith("0") ? text.substring(0, text.length() - 1) : text;
     }
 
     private static double toDouble(Object value) {
@@ -148,7 +153,7 @@ public class StudentProfile implements Serializable {
 
     @Override
     public String toString() {
-        return String.format("StudentProfile[id=%s, CGPA=%s, Internships=%d, Projects=%d, Aptitude=%s, SoftSkills=%s, placed=%s]",
+        return String.format("StudentProfile[id=%s, GPA=%s, Internships=%d, Projects=%d, Aptitude=%s, SoftSkills=%s, placed=%s]",
                 studentId, formatValue(gpa), internships, projects, formatValue(aptitudeScore),
                 formatValue(softSkillsRating), placed);
     }

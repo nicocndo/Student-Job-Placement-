@@ -4,7 +4,7 @@ import java.util.Map;
 
 /**
  * A simple rule: "if ATTRIBUTE OPERATOR THRESHOLD, suggest SUGGESTED".
- * Example: ("CGPA", "<", 8.0, "Raise your CGPA").
+ * Example: ("GPA", "<", 3.2, "Raise your GPA").
  */
 public class RecommendationRule {
     private static final String[] OPERATORS = {"<", "<=", ">", ">=", "=="};

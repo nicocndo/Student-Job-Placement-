@@ -51,7 +51,7 @@ public class PlacementSimulationService {
      * AVERAGE change in placement probability.
      *
      * @param attributes      amount to add to each feature, in StudentProfile.FEATURE_NAMES
-     *                        order, e.g. {0.5, 1, 0, 0, 0} = CGPA +0.5 and one more internship
+     *                        order, e.g. {0.2, 1, 0, 0, 0} = GPA +0.2 and one more internship
      * @param studentProfiles the students (they are not modified)
      */
     public double simulateMultiple(double[] attributes, List<StudentProfile> studentProfiles) {

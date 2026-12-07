@@ -19,12 +19,12 @@ public class RecommendationService {
 
     /**
      * Default thresholds are roughly the averages of the PLACED students in the
-     * Kaggle dataset (CGPA ~8.0, ~1.25 internships, ~2.5 projects, aptitude ~84, soft skills ~4.5).
+     * Kaggle dataset (GPA ~3.2 on the 4.0 scale, ~1.25 internships, ~2.5 projects, aptitude ~84, soft skills ~4.5).
      */
     public static List<RecommendationRule> defaultRules() {
         List<RecommendationRule> rules = new ArrayList<>();
-        rules.add(new RecommendationRule(StudentProfile.CGPA, "<", 8.0,
-                "Raise your CGPA by focusing on core courses and exam preparation"));
+        rules.add(new RecommendationRule(StudentProfile.GPA, "<", 3.2,
+                "Raise your GPA by focusing on core courses and exam preparation"));
         rules.add(new RecommendationRule(StudentProfile.INTERNSHIPS, "<", 1,
                 "Complete at least one internship to gain industry experience"));
         rules.add(new RecommendationRule(StudentProfile.PROJECTS, "<", 2,

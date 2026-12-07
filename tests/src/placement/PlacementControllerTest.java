@@ -67,12 +67,12 @@ class PlacementControllerTest {
         controller.trainModel(TestData.toyDataset(), 15, 5, TestData.SEED);
         StudentProfile profile = TestData.weakStudent();
 
-        SimulationResult result = controller.simulatePlacement(profile, StudentProfile.CGPA);
+        SimulationResult result = controller.simulatePlacement(profile, StudentProfile.GPA);
 
-        assertEquals(6, result.getScenario().size());
-        assertEquals(6.6, profile.getGpa(), DELTA);
-        // Default CGPA values go up to 9.0, which the toy model sees as "placed"
-        SimulationScenario last = result.getScenario().get(5);
+        assertEquals(7, result.getScenario().size()); // 2.6 .. 3.8
+        assertEquals(2.64, profile.getGpa(), DELTA);
+        // Default GPA values go up to 3.8, which the toy model sees as "placed"
+        SimulationScenario last = result.getScenario().get(6);
         assertTrue(last.getPlacementProbability() > result.getOriginalProbability());
     }
 

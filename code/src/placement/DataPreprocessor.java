@@ -13,14 +13,14 @@ import java.util.Random;
  *   <li>validateData: drops records with out-of-range values</li>
  *   <li>stratifiedSplit: 80/20 train/test split that keeps the Placed/NotPlaced ratio</li>
  *   <li>fit / transform: min-max scaling of the continuous features
- *       (CGPA, AptitudeTestScore, SoftSkillsRating). Internships and Projects are small
+ *       (GPA, AptitudeTestScore, SoftSkillsRating). Internships and Projects are small
  *       counts and are left as they are.</li>
  * </ul>
  */
 public class DataPreprocessor {
     /** Features that are scaled. */
     public static final String[] SCALED_FEATURES = {
-            StudentProfile.CGPA, StudentProfile.APTITUDE_TEST_SCORE, StudentProfile.SOFT_SKILLS_RATING
+            StudentProfile.GPA, StudentProfile.APTITUDE_TEST_SCORE, StudentProfile.SOFT_SKILLS_RATING
     };
 
     private PreprocessingConfig configuration = new PreprocessingConfig();
@@ -49,7 +49,7 @@ public class DataPreprocessor {
 
     public boolean isValid(StudentProfile p) {
         return p != null
-                && inRange(p.getGpa(), 0, 10)
+                && inRange(p.getGpa(), 0, 4)
                 && p.getInternships() >= 0
                 && p.getProjects() >= 0
                 && inRange(p.getAptitudeScore(), 0, 100)

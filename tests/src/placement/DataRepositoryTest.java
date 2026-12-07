@@ -34,10 +34,19 @@ class DataRepositoryTest {
         assertEquals(10, data.countPlaced());
         StudentProfile first = data.get(0);
         assertEquals("P1", first.getStudentId());
-        assertEquals(8.0, first.getGpa(), 1e-9);
+        assertEquals(3.2, first.getGpa(), 1e-9); // CSV CGPA 8.0 -> GPA 3.2
         assertEquals(85, first.getAptitudeScore(), 1e-9);
         assertTrue(first.isPlaced());
         assertEquals(csvPath, repository.getDatasetPath());
+    }
+
+    @Test
+    void convertsTenPointCgpaToFourPointGpa() {
+        assertEquals(4.0, DataRepository.toFourPointScale(10.0), 1e-9);
+        assertEquals(3.2, DataRepository.toFourPointScale(8.0), 1e-9);
+        assertEquals(3.28, DataRepository.toFourPointScale(8.2), 1e-9);
+        assertEquals(2.6, DataRepository.toFourPointScale(6.5), 1e-9);
+        assertEquals(0.0, DataRepository.toFourPointScale(0.0), 1e-9);
     }
 
     @Test
@@ -63,12 +72,12 @@ class DataRepositoryTest {
     void getTrainingDatasetReturnsOneColumn() throws IOException {
         repository.loadDataset(csvPath);
 
-        List<String> cgpa = repository.getTrainingDataset(StudentProfile.CGPA);
+        List<String> gpa = repository.getTrainingDataset(StudentProfile.GPA);
         List<String> status = repository.getTrainingDataset(StudentProfile.PLACEMENT_STATUS);
 
-        assertEquals(20, cgpa.size());
-        assertEquals("8", cgpa.get(0));
-        assertEquals("8.2", cgpa.get(1));
+        assertEquals(20, gpa.size());
+        assertEquals("3.2", gpa.get(0));
+        assertEquals("3.28", gpa.get(1));
         assertEquals("Placed", status.get(0));
         assertEquals("NotPlaced", status.get(19));
     }
@@ -94,6 +103,6 @@ class DataRepositoryTest {
     @Test
     void gettersBeforeLoadingThrow() {
         assertThrows(IllegalStateException.class, () -> repository.getPlacementPredictionTrainingData());
-        assertThrows(IllegalStateException.class, () -> repository.getTrainingDataset(StudentProfile.CGPA));
+        assertThrows(IllegalStateException.class, () -> repository.getTrainingDataset(StudentProfile.GPA));
     }
 }

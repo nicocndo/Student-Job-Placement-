@@ -38,9 +38,9 @@ class ModelRepositoryTest {
         repository.saveConfig(preprocessor.getConfiguration());
         PreprocessingConfig loaded = repository.loadPreprocessingConfig();
 
-        Scaler cgpa = loaded.getScalers().get(StudentProfile.CGPA);
-        assertEquals(6.5, cgpa.getMin(), DELTA);
-        assertEquals(8.9, cgpa.getMax(), DELTA);
+        Scaler gpa = loaded.getScalers().get(StudentProfile.GPA);
+        assertEquals(2.6, gpa.getMin(), DELTA);
+        assertEquals(3.56, gpa.getMax(), DELTA);
     }
 
     @Test

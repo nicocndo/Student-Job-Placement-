@@ -29,11 +29,11 @@ class DataPreprocessorTest {
     @Test
     void validateDataRemovesInvalidRecords() {
         Dataset withBad = TestData.toyDataset();
-        withBad.add(new StudentProfile(11.0, 1, 1, 80, 4.0, true));   // CGPA > 10
-        withBad.add(new StudentProfile(8.0, -1, 1, 80, 4.0, true));   // negative internships
-        withBad.add(new StudentProfile(8.0, 1, -2, 80, 4.0, true));   // negative projects
-        withBad.add(new StudentProfile(8.0, 1, 1, 150, 4.0, true));   // aptitude > 100
-        withBad.add(new StudentProfile(8.0, 1, 1, 80, 6.0, true));    // soft skills > 5
+        withBad.add(new StudentProfile(4.4, 1, 1, 80, 4.0, true));    // GPA > 4.0
+        withBad.add(new StudentProfile(3.2, -1, 1, 80, 4.0, true));   // negative internships
+        withBad.add(new StudentProfile(3.2, 1, -2, 80, 4.0, true));   // negative projects
+        withBad.add(new StudentProfile(3.2, 1, 1, 150, 4.0, true));   // aptitude > 100
+        withBad.add(new StudentProfile(3.2, 1, 1, 80, 6.0, true));    // soft skills > 5
         withBad.add(new StudentProfile(Double.NaN, 1, 1, 80, 4.0, true));
 
         assertEquals(20, preprocessor.validateData(withBad).size());
@@ -42,7 +42,7 @@ class DataPreprocessorTest {
     @Test
     void validateDataAcceptsBoundaryValues() {
         assertTrue(preprocessor.isValid(new StudentProfile(0, 0, 0, 0, 0)));
-        assertTrue(preprocessor.isValid(new StudentProfile(10, 5, 5, 100, 5)));
+        assertTrue(preprocessor.isValid(new StudentProfile(4, 5, 5, 100, 5)));
     }
 
     @Test
@@ -113,20 +113,20 @@ class DataPreprocessorTest {
 
         assertSame(data, returned);
         assertTrue(preprocessor.isFitted());
-        Scaler cgpa = preprocessor.getConfiguration().getScalers().get(StudentProfile.CGPA);
-        assertEquals(6.5, cgpa.getMin(), DELTA);
-        assertEquals(8.9, cgpa.getMax(), DELTA);
+        Scaler gpa = preprocessor.getConfiguration().getScalers().get(StudentProfile.GPA);
+        assertEquals(2.6, gpa.getMin(), DELTA);
+        assertEquals(3.56, gpa.getMax(), DELTA);
     }
 
     @Test
     void transformScalesContinuousFeaturesToZeroOne() {
         Dataset scaled = preprocessor.fitTransform(data);
 
-        StudentProfile lowest = scaled.get(10);  // N1: CGPA 6.5 = minimum
-        StudentProfile highest = scaled.get(7);  // P8: CGPA 8.9 = maximum
+        StudentProfile lowest = scaled.get(10);  // N1: GPA 2.6 = minimum
+        StudentProfile highest = scaled.get(7);  // P8: GPA 3.56 = maximum
         assertEquals(0.0, lowest.getGpa(), DELTA);
         assertEquals(1.0, highest.getGpa(), DELTA);
-        assertEquals((8.2 - 6.5) / (8.9 - 6.5), scaled.get(1).getGpa(), DELTA);
+        assertEquals((3.28 - 2.6) / (3.56 - 2.6), scaled.get(1).getGpa(), DELTA);
     }
 
     @Test
@@ -137,7 +137,7 @@ class DataPreprocessorTest {
         assertEquals(data.get(1).getProjects(), scaled.get(1).getProjects());
         assertEquals(data.get(1).isPlaced(), scaled.get(1).isPlaced());
         assertEquals("P2", scaled.get(1).getStudentId());
-        assertEquals(8.2, data.get(1).getGpa(), DELTA); // original unchanged
+        assertEquals(3.28, data.get(1).getGpa(), DELTA); // original unchanged
     }
 
     @Test
@@ -149,19 +149,19 @@ class DataPreprocessorTest {
     void transformWithPipelineValidatesThenTransforms() {
         preprocessor.fit(data);
         Dataset newData = new Dataset();
-        newData.add(new StudentProfile(7.7, 1, 2, 80, 4.0));
-        newData.add(new StudentProfile(12.0, 1, 2, 80, 4.0)); // invalid
+        newData.add(new StudentProfile(3.08, 1, 2, 80, 4.0));
+        newData.add(new StudentProfile(4.8, 1, 2, 80, 4.0)); // invalid: GPA > 4.0
 
         Dataset result = preprocessor.transformWithPipeline(newData);
 
         assertEquals(1, result.size());
-        assertEquals((7.7 - 6.5) / (8.9 - 6.5), result.get(0).getGpa(), DELTA);
+        assertEquals((3.08 - 2.6) / (3.56 - 2.6), result.get(0).getGpa(), DELTA);
     }
 
     @Test
     void transformProfileMatchesTransform() {
         preprocessor.fit(data);
-        StudentProfile p = new StudentProfile(7.7, 1, 2, 80, 4.0);
+        StudentProfile p = new StudentProfile(3.08, 1, 2, 80, 4.0);
 
         double[] features = preprocessor.transformProfile(p);
 
@@ -171,7 +171,7 @@ class DataPreprocessorTest {
 
     @Test
     void unfittedTransformProfileReturnsRawValues() {
-        StudentProfile p = new StudentProfile(7.7, 1, 2, 80, 4.0);
+        StudentProfile p = new StudentProfile(3.08, 1, 2, 80, 4.0);
         assertArrayEquals(p.toFeatureArray(), preprocessor.transformProfile(p), DELTA);
     }
 

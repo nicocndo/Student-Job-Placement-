@@ -30,7 +30,7 @@ class ModelTrainingServiceTest {
 
     @Test
     void toyDataIsPredictedPerfectly() {
-        // CGPA separates the toy classes perfectly, so the test set is classified correctly
+        // GPA separates the toy classes perfectly, so the test set is classified correctly
         TrainingResult result = service.trainModel(TestData.toyDataset());
 
         assertEquals(1.0, result.getAccuracy(), DELTA);
@@ -44,7 +44,7 @@ class ModelTrainingServiceTest {
         TrainingResult result = service.trainModel(TestData.toyDataset());
 
         assertTrue(result.getPreprocessingConfig().isFitted());
-        assertTrue(result.getPreprocessingConfig().getScalers().containsKey(StudentProfile.CGPA));
+        assertTrue(result.getPreprocessingConfig().getScalers().containsKey(StudentProfile.GPA));
     }
 
     @Test
@@ -62,8 +62,8 @@ class ModelTrainingServiceTest {
     @Test
     void invalidRecordsAreRemovedBeforeTraining() {
         Dataset data = TestData.toyDataset();
-        data.add(new StudentProfile(12.0, 1, 1, 80, 4.0, true));
-        data.add(new StudentProfile(8.0, 1, 1, 200, 4.0, false));
+        data.add(new StudentProfile(4.8, 1, 1, 80, 4.0, true));
+        data.add(new StudentProfile(3.2, 1, 1, 200, 4.0, false));
 
         TrainingResult result = service.trainModel(data);
 

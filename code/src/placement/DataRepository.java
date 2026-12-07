@@ -12,6 +12,8 @@ import java.util.Map;
 /** Loads student records from the Kaggle placement CSV file and serves them to the services. */
 public class DataRepository {
     private static final String ID_COLUMN = "StudentID";
+    /** The Kaggle CSV stores the Indian 10-point CGPA in this column. */
+    public static final String CGPA_COLUMN = "CGPA";
 
     private String datasetPath;
     private Dataset rawData;
@@ -40,8 +42,11 @@ public class DataRepository {
         for (int i = 0; i < headerParts.length; i++) {
             columns.put(headerParts[i].trim(), i);
         }
+        requireColumn(columns, CGPA_COLUMN);
         for (String feature : StudentProfile.FEATURE_NAMES) {
-            requireColumn(columns, feature);
+            if (!feature.equals(StudentProfile.GPA)) {
+                requireColumn(columns, feature);
+            }
         }
         requireColumn(columns, StudentProfile.PLACEMENT_STATUS);
 
@@ -55,7 +60,7 @@ public class DataRepository {
             String[] parts = line.split(",");
             try {
                 String id = columns.containsKey(ID_COLUMN) ? parts[columns.get(ID_COLUMN)].trim() : "";
-                double gpa = Double.parseDouble(parts[columns.get(StudentProfile.CGPA)].trim());
+                double gpa = toFourPointScale(Double.parseDouble(parts[columns.get(CGPA_COLUMN)].trim()));
                 int internships = Integer.parseInt(parts[columns.get(StudentProfile.INTERNSHIPS)].trim());
                 int projects = Integer.parseInt(parts[columns.get(StudentProfile.PROJECTS)].trim());
                 double aptitude = Double.parseDouble(parts[columns.get(StudentProfile.APTITUDE_TEST_SCORE)].trim());
@@ -69,7 +74,7 @@ public class DataRepository {
         return data;
     }
 
-    /** All values of one column as text, e.g. getTrainingDataset("CGPA") -> ["7.5", "8.9", ...]. */
+    /** All values of one column as text, e.g. getTrainingDataset("GPA") -> ["3", "3.56", ...]. */
     public List<String> getTrainingDataset(String attribute) {
         requireLoaded();
         List<String> values = new ArrayList<>();
@@ -105,6 +110,14 @@ public class DataRepository {
     public Dataset getSimulationTrainingData() {
         requireLoaded();
         return new Dataset(rawData.getRecords());
+    }
+
+    /**
+     * Converts a 10-point CGPA to the American 4.0 GPA scale (linear: GPA = CGPA * 0.4,
+     * e.g. 8.0 -> 3.2), rounded to 2 decimals.
+     */
+    public static double toFourPointScale(double cgpa) {
+        return Math.round(cgpa * 40.0) / 100.0; // cgpa * 0.4, rounded to 2 decimals
     }
 
     public String getDatasetPath() { return datasetPath; }
