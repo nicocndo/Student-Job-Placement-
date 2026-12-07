@@ -18,8 +18,10 @@ public class RecommendationService {
     }
 
     /**
-     * Default thresholds are roughly the averages of the PLACED students in the
-     * Kaggle dataset (GPA ~3.2 on the 4.0 scale, ~1.25 internships, ~2.5 projects, aptitude ~84, soft skills ~4.5).
+     * Default thresholds come from the Kaggle dataset: roughly the averages of the PLACED
+     * students (GPA ~3.2 on the 4.0 scale, ~1.25 internships, ~2.5 projects, soft skills ~4.5).
+     * Students with 2+ workshops/certifications are placed 73% of the time (vs. 21-28% with 0-1),
+     * with extracurriculars 62% (vs. 14%), and with placement training 52% (vs. 16%).
      */
     public static List<RecommendationRule> defaultRules() {
         List<RecommendationRule> rules = new ArrayList<>();
@@ -29,10 +31,14 @@ public class RecommendationService {
                 "Complete at least one internship to gain industry experience"));
         rules.add(new RecommendationRule(StudentProfile.PROJECTS, "<", 2,
                 "Build more hands-on projects to show practical skills"));
-        rules.add(new RecommendationRule(StudentProfile.APTITUDE_TEST_SCORE, "<", 80,
-                "Practice aptitude tests (quantitative, logical and verbal reasoning)"));
+        rules.add(new RecommendationRule(StudentProfile.WORKSHOPS, "<", 2,
+                "Attend workshops or earn certifications in your field"));
         rules.add(new RecommendationRule(StudentProfile.SOFT_SKILLS_RATING, "<", 4.5,
                 "Improve soft skills such as communication, teamwork and presentations"));
+        rules.add(new RecommendationRule(StudentProfile.EXTRACURRICULAR_ACTIVITIES, "<", 1,
+                "Join extracurricular activities such as clubs, sports or volunteering"));
+        rules.add(new RecommendationRule(StudentProfile.PLACEMENT_TRAINING, "<", 1,
+                "Attend interview prep (placement training) sessions"));
         return rules;
     }
 
@@ -53,17 +59,24 @@ public class RecommendationService {
         List<String> recommendations = new ArrayList<>();
         for (RecommendationRule rule : rules) {
             if (rule.evaluate(profile, state)) {
+                String attribute = rule.getAttribute();
                 recommendations.add(String.format("%s (%s: current %s, target %s)",
-                        rule.getSuggested(), rule.getAttribute(),
-                        StudentProfile.formatValue(state.get(rule.getAttribute())),
+                        rule.getSuggested(), StudentProfile.displayName(attribute),
+                        StudentProfile.formatAttributeValue(attribute, state.get(attribute)),
                         targetText(rule)));
             }
         }
         return new RecommendationResult(recommendations);
     }
 
-    /** "<" rules mean "reach at least the threshold", ">" rules mean "stay at most". */
+    /**
+     * "<" rules mean "reach at least the threshold", ">" rules mean "stay at most".
+     * For Yes/No attributes the target is simply "Yes".
+     */
     private static String targetText(RecommendationRule rule) {
+        if (StudentProfile.isYesNoFeature(rule.getAttribute())) {
+            return "Yes";
+        }
         String value = StudentProfile.formatValue(rule.getThreshold());
         switch (rule.getOperator()) {
             case "<": return "at least " + value;

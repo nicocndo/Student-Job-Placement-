@@ -41,7 +41,7 @@ public class RandomForestModel implements PlacementModel {
         }
         trees.clear();
         BootstrapSampler sampler = new BootstrapSampler();
-        // Common Random Forest choice: sqrt(number of features) per split -> 2 of 5
+        // Common Random Forest choice: sqrt(number of features) per split -> 3 of 7
         int featuresPerSplit = Math.max(1, (int) Math.round(Math.sqrt(StudentProfile.NUM_FEATURES)));
 
         for (int i = 0; i < numberOfTrees; i++) {

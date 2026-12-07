@@ -11,11 +11,11 @@ class RecommendationServiceTest {
     private final RecommendationService service = new RecommendationService();
 
     @Test
-    void weakStudentGetsAllFiveRecommendations() {
+    void weakStudentGetsAllSevenRecommendations() {
         RecommendationResult result = service.generateRecommendation(TestData.weakStudent());
 
         assertTrue(result.hasRecommendations());
-        assertEquals(5, result.getRecommendations().size());
+        assertEquals(7, result.getRecommendations().size());
     }
 
     @Test
@@ -28,7 +28,7 @@ class RecommendationServiceTest {
     @Test
     void onlyMatchingRulesProducePersonalizedText() {
         // Only internships (0 < 1) is below its target
-        StudentProfile profile = new StudentProfile(3.4, 0, 3, 90, 4.8);
+        StudentProfile profile = new StudentProfile("s", 3.4, 0, 3, 2, 4.8, true, true, false);
 
         List<String> recommendations = service.generateRecommendation(profile).getRecommendations();
 
@@ -39,14 +39,35 @@ class RecommendationServiceTest {
     }
 
     @Test
+    void yesNoAttributesShowYesAndNo() {
+        // Only interview prep (placement training) is missing
+        StudentProfile profile = new StudentProfile("s", 3.4, 1, 3, 2, 4.8, true, false, false);
+
+        List<String> recommendations = service.generateRecommendation(profile).getRecommendations();
+
+        assertEquals(1, recommendations.size());
+        assertTrue(recommendations.get(0).contains("Interview Prep: current No, target Yes"));
+    }
+
+    @Test
+    void workshopRuleTargetsAtLeastTwo() {
+        StudentProfile profile = new StudentProfile("s", 3.4, 1, 3, 1, 4.8, true, true, false);
+
+        List<String> recommendations = service.generateRecommendation(profile).getRecommendations();
+
+        assertEquals(1, recommendations.size());
+        assertTrue(recommendations.get(0).contains("Workshops / Certifications: current 1, target at least 2"));
+    }
+
+    @Test
     void usesCustomRules() {
         RecommendationService custom = new RecommendationService(List.of(
-                new RecommendationRule(StudentProfile.APTITUDE_TEST_SCORE, "<", 95, "Practice aptitude")));
+                new RecommendationRule(StudentProfile.SOFT_SKILLS_RATING, "<", 4.9, "Practice presentations")));
 
-        RecommendationResult result = custom.generateRecommendation(TestData.strongStudent()); // aptitude 90
+        RecommendationResult result = custom.generateRecommendation(TestData.strongStudent()); // soft skills 4.8
 
         assertEquals(1, result.getRecommendations().size());
-        assertTrue(result.getRecommendations().get(0).startsWith("Practice aptitude"));
+        assertTrue(result.getRecommendations().get(0).startsWith("Practice presentations"));
     }
 
     @Test

@@ -62,8 +62,9 @@ class ModelTrainingServiceTest {
     @Test
     void invalidRecordsAreRemovedBeforeTraining() {
         Dataset data = TestData.toyDataset();
-        data.add(new StudentProfile(4.8, 1, 1, 80, 4.0, true));
-        data.add(new StudentProfile(3.2, 1, 1, 200, 4.0, false));
+        data.add(new StudentProfile(4.8, 1, 1, 4.0, true));   // GPA > 4.0
+        data.add(new StudentProfile(3.2, 1, 1, 7.0, false)); // soft skills > 5
+        data.add(new StudentProfile(3.2, -1, 1, 4.0, false)); // negative internships
 
         TrainingResult result = service.trainModel(data);
 

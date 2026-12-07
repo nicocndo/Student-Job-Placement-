@@ -14,12 +14,12 @@ class ModelEvaluatorTest {
     /** TP=2, FN=1, FP=1, TN=2 with the GpaModel. */
     private Dataset mixedTestData() {
         return new Dataset(List.of(
-                new StudentProfile(3.6, 1, 1, 80, 4, true),    // TP
-                new StudentProfile(3.2, 1, 1, 80, 4, true),    // TP
-                new StudentProfile(1.6, 1, 1, 80, 4, true),    // FN
-                new StudentProfile(2.8, 1, 1, 80, 4, false),   // FP
-                new StudentProfile(1.2, 1, 1, 80, 4, false),   // TN
-                new StudentProfile(0.8, 1, 1, 80, 4, false))); // TN
+                new StudentProfile(3.6, 1, 1, 4, true),    // TP
+                new StudentProfile(3.2, 1, 1, 4, true),    // TP
+                new StudentProfile(1.6, 1, 1, 4, true),    // FN
+                new StudentProfile(2.8, 1, 1, 4, false),   // FP
+                new StudentProfile(1.2, 1, 1, 4, false),   // TN
+                new StudentProfile(0.8, 1, 1, 4, false))); // TN
     }
 
     @Test
@@ -47,10 +47,10 @@ class ModelEvaluatorTest {
     void precisionAndRecallDiffer() {
         // TN=1, FP=0, FN=2, TP=1  -> precision 1.0, recall 1/3
         Dataset data = new Dataset(List.of(
-                new StudentProfile(3.6, 1, 1, 80, 4, true),
-                new StudentProfile(1.6, 1, 1, 80, 4, true),
-                new StudentProfile(1.2, 1, 1, 80, 4, true),
-                new StudentProfile(0.8, 1, 1, 80, 4, false)));
+                new StudentProfile(3.6, 1, 1, 4, true),
+                new StudentProfile(1.6, 1, 1, 4, true),
+                new StudentProfile(1.2, 1, 1, 4, true),
+                new StudentProfile(0.8, 1, 1, 4, false)));
 
         evaluator.evaluate(model, data);
 
@@ -83,8 +83,8 @@ class ModelEvaluatorTest {
     @Test
     void noPlacedPredictionsGivesZeroPrecision() {
         Dataset lowGpa = new Dataset(List.of(
-                new StudentProfile(1.2, 1, 1, 80, 4, true),
-                new StudentProfile(0.8, 1, 1, 80, 4, false)));
+                new StudentProfile(1.2, 1, 1, 4, true),
+                new StudentProfile(0.8, 1, 1, 4, false)));
 
         evaluator.evaluate(model, lowGpa);
 

@@ -11,7 +11,7 @@ class PlacementPredictionServiceTest {
     void predictReturnsProbabilityAndClass() {
         PlacementPredictionService service = new PlacementPredictionService(new TestData.GpaModel(true));
 
-        PredictionResult result = service.predict(new StudentProfile(3.2, 1, 2, 80, 4.5));
+        PredictionResult result = service.predict(new StudentProfile(3.2, 1, 2, 4.5));
 
         assertEquals(0.8, result.getProbability(), DELTA);
         assertEquals(PlacementModel.PLACED, result.getPredictedClass());
@@ -23,7 +23,7 @@ class PlacementPredictionServiceTest {
     void lowProbabilityIsNotPlaced() {
         PlacementPredictionService service = new PlacementPredictionService(new TestData.GpaModel(true));
 
-        PredictionResult result = service.predict(new StudentProfile(1.2, 0, 0, 50, 3.0));
+        PredictionResult result = service.predict(new StudentProfile(1.2, 0, 0, 3.0));
 
         assertEquals(PlacementModel.NOT_PLACED, result.getPredictedClass());
         assertEquals("Not Placed", result.getLabel());
@@ -37,7 +37,7 @@ class PlacementPredictionServiceTest {
         service.setModel(new TestData.GpaModel(true), preprocessor.getConfiguration());
 
         // GpaModel sees the scaled GPA: (3.56 - 2.6) / 0.96 = 1.0 -> probability 1.0 / 4 = 0.25
-        assertEquals(0.25, service.predictProbability(new StudentProfile(3.56, 1, 2, 80, 4.5)), DELTA);
+        assertEquals(0.25, service.predictProbability(new StudentProfile(3.56, 1, 2, 4.5)), DELTA);
     }
 
     @Test

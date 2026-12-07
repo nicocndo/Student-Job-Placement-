@@ -12,8 +12,11 @@ tests/src/placement/  JUnit 5 tests (same package as the classes they test)
 pom.xml               Maven build file (only used to compile and to download JUnit)
 ```
 
-The model uses 5 features (GPA, Internships, Projects, AptitudeTestScore,
-SoftSkillsRating) to predict PlacementStatus (Placed / NotPlaced).
+The model uses 7 features to predict PlacementStatus (Placed / NotPlaced):
+GPA, Internships, Projects, Workshops/Certifications, SoftSkillsRating,
+ExtracurricularActivities (Yes/No) and PlacementTraining (Yes/No, shown in the app as
+"Interview Prep"). Yes/No values are stored as 1/0. The CSV's other columns
+(AptitudeTestScore, SSC_Marks, HSC_Marks) are ignored.
 
 GPA uses the American 4.0 scale. The Kaggle CSV stores an Indian 10-point CGPA, which
 `DataRepository` converts while loading (GPA = CGPA × 0.4, e.g. 8.0 → 3.2). The CSV file

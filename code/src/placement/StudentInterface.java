@@ -4,6 +4,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
@@ -54,8 +55,10 @@ public class StudentInterface extends JFrame {
     private final JSpinner gpaSpinner = new JSpinner(new SpinnerNumberModel(3.0, 0.0, 4.0, 0.05));
     private final JSpinner internshipsSpinner = new JSpinner(new SpinnerNumberModel(1, 0, 10, 1));
     private final JSpinner projectsSpinner = new JSpinner(new SpinnerNumberModel(2, 0, 10, 1));
-    private final JSpinner aptitudeSpinner = new JSpinner(new SpinnerNumberModel(75.0, 0.0, 100.0, 1.0));
+    private final JSpinner workshopsSpinner = new JSpinner(new SpinnerNumberModel(1, 0, 10, 1));
     private final JSpinner softSkillsSpinner = new JSpinner(new SpinnerNumberModel(4.0, 0.0, 5.0, 0.1));
+    private final JCheckBox extracurricularCheckBox = new JCheckBox("Yes");
+    private final JCheckBox interviewPrepCheckBox = new JCheckBox("Yes");
 
     // Prediction tab
     private final JLabel predictionLabel = new JLabel("-");
@@ -65,7 +68,7 @@ public class StudentInterface extends JFrame {
     private final JTextArea recommendationsArea = new JTextArea(12, 50);
 
     // Simulation tab
-    private final JComboBox<String> attributeCombo = new JComboBox<>(StudentProfile.FEATURE_NAMES);
+    private final JComboBox<String> attributeCombo = new JComboBox<>(displayNames());
     private final JLabel baselineLabel = new JLabel(" ");
     private final DefaultTableModel simulationTableModel = new DefaultTableModel(
             new Object[]{"Value", "Placement Probability", "Change vs. Current"}, 0) {
@@ -133,14 +136,15 @@ public class StudentInterface extends JFrame {
     }
 
     public void displaySimulationResult(SimulationResult result) {
-        String attribute = (String) attributeCombo.getSelectedItem();
+        String attribute = selectedAttribute();
         baselineLabel.setText(String.format("Current %s = %s, current probability = %.0f%%",
-                attribute, StudentProfile.formatValue(currentProfile.getFeature(attribute)),
+                StudentProfile.displayName(attribute),
+                StudentProfile.formatAttributeValue(attribute, currentProfile.getFeature(attribute)),
                 result.getOriginalProbability() * 100));
         simulationTableModel.setRowCount(0);
         for (SimulationScenario s : result.getScenario()) {
             simulationTableModel.addRow(new Object[]{
-                    StudentProfile.formatValue(((Number) s.getSimulatedValue()).doubleValue()),
+                    StudentProfile.formatAttributeValue(attribute, s.getSimulatedValue()),
                     String.format("%.0f%%", s.getPlacementProbability() * 100),
                     String.format("%+.0f%%", s.getDifference() * 100)
             });
@@ -193,10 +197,14 @@ public class StudentInterface extends JFrame {
         form.add(internshipsSpinner);
         form.add(new JLabel("Projects:"));
         form.add(projectsSpinner);
-        form.add(new JLabel("Aptitude Test Score (0-100):"));
-        form.add(aptitudeSpinner);
+        form.add(new JLabel("Workshops / Certifications:"));
+        form.add(workshopsSpinner);
         form.add(new JLabel("Soft Skills Rating (0-5):"));
         form.add(softSkillsSpinner);
+        form.add(new JLabel("Extracurricular Activities?"));
+        form.add(extracurricularCheckBox);
+        form.add(new JLabel("Interview Prep?"));
+        form.add(interviewPrepCheckBox);
 
         JButton submitButton = new JButton("Submit Profile");
         submitButton.addActionListener(e -> submitProfile(readProfile()));
@@ -277,8 +285,20 @@ public class StudentInterface extends JFrame {
     // ------------------------------------------------------------------ Actions
 
     private void runSimulation() {
-        String attribute = (String) attributeCombo.getSelectedItem();
-        displaySimulationResult(controller.simulatePlacement(currentProfile, attribute));
+        displaySimulationResult(controller.simulatePlacement(currentProfile, selectedAttribute()));
+    }
+
+    /** The internal attribute name for the dropdown choice (the dropdown shows display names). */
+    private String selectedAttribute() {
+        return StudentProfile.FEATURE_NAMES[attributeCombo.getSelectedIndex()];
+    }
+
+    private static String[] displayNames() {
+        String[] names = new String[StudentProfile.NUM_FEATURES];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = StudentProfile.displayName(StudentProfile.FEATURE_NAMES[i]);
+        }
+        return names;
     }
 
     private void browseForDataset() {
@@ -354,7 +374,7 @@ public class StudentInterface extends JFrame {
     // ------------------------------------------------------------------ Helpers
 
     private StudentProfile readProfile() {
-        JSpinner[] spinners = {gpaSpinner, internshipsSpinner, projectsSpinner, aptitudeSpinner, softSkillsSpinner};
+        JSpinner[] spinners = {gpaSpinner, internshipsSpinner, projectsSpinner, workshopsSpinner, softSkillsSpinner};
         for (JSpinner spinner : spinners) {
             try {
                 spinner.commitEdit(); // use typed text even if the field still has focus
@@ -366,8 +386,10 @@ public class StudentInterface extends JFrame {
                 ((Number) gpaSpinner.getValue()).doubleValue(),
                 ((Number) internshipsSpinner.getValue()).intValue(),
                 ((Number) projectsSpinner.getValue()).intValue(),
-                ((Number) aptitudeSpinner.getValue()).doubleValue(),
+                ((Number) workshopsSpinner.getValue()).intValue(),
                 ((Number) softSkillsSpinner.getValue()).doubleValue(),
+                extracurricularCheckBox.isSelected(),
+                interviewPrepCheckBox.isSelected(),
                 false);
     }
 

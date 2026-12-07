@@ -13,14 +13,14 @@ import java.util.Random;
  *   <li>validateData: drops records with out-of-range values</li>
  *   <li>stratifiedSplit: 80/20 train/test split that keeps the Placed/NotPlaced ratio</li>
  *   <li>fit / transform: min-max scaling of the continuous features
- *       (GPA, AptitudeTestScore, SoftSkillsRating). Internships and Projects are small
- *       counts and are left as they are.</li>
+ *       (GPA, SoftSkillsRating). Internships, Projects and Workshops are small counts
+ *       and the Yes/No attributes are already 0/1, so they are left as they are.</li>
  * </ul>
  */
 public class DataPreprocessor {
     /** Features that are scaled. */
     public static final String[] SCALED_FEATURES = {
-            StudentProfile.GPA, StudentProfile.APTITUDE_TEST_SCORE, StudentProfile.SOFT_SKILLS_RATING
+            StudentProfile.GPA, StudentProfile.SOFT_SKILLS_RATING
     };
 
     private PreprocessingConfig configuration = new PreprocessingConfig();
@@ -29,6 +29,8 @@ public class DataPreprocessor {
 
     public DataPreprocessor() {
         categoricalEncoder.put(StudentProfile.PLACEMENT_STATUS, Encoder.placementStatus());
+        categoricalEncoder.put(StudentProfile.EXTRACURRICULAR_ACTIVITIES, Encoder.yesNo());
+        categoricalEncoder.put(StudentProfile.PLACEMENT_TRAINING, Encoder.yesNo());
     }
 
     // ---------------------------------------------------------------- Validation and split
@@ -52,7 +54,7 @@ public class DataPreprocessor {
                 && inRange(p.getGpa(), 0, 4)
                 && p.getInternships() >= 0
                 && p.getProjects() >= 0
-                && inRange(p.getAptitudeScore(), 0, 100)
+                && p.getWorkshops() >= 0
                 && inRange(p.getSoftSkillsRating(), 0, 5);
     }
 

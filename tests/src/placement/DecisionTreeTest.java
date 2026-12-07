@@ -45,8 +45,8 @@ class DecisionTreeTest {
 
     @Test
     void findBestSplitReturnsNullWhenAllValuesAreEqual() {
-        StudentProfile same = new StudentProfile(2.8, 1, 1, 70, 4.0, true);
-        StudentProfile sameOther = new StudentProfile(2.8, 1, 1, 70, 4.0, false);
+        StudentProfile same = new StudentProfile(2.8, 1, 1, 4.0, true);
+        StudentProfile sameOther = new StudentProfile(2.8, 1, 1, 4.0, false);
         assertNull(new DecisionTree(5, 2).findBestSplit(List.of(same, sameOther)));
     }
 

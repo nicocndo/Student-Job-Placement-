@@ -22,6 +22,11 @@ public class Encoder implements Serializable {
         return new Encoder("NotPlaced", "Placed");
     }
 
+    /** Encoder for the Yes/No columns: No = 0, Yes = 1. */
+    public static Encoder yesNo() {
+        return new Encoder("No", "Yes");
+    }
+
     public int encode(String category) {
         Integer code = category == null ? null : codes.get(category.trim().toLowerCase());
         if (code == null) {

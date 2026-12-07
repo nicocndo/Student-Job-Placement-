@@ -51,6 +51,7 @@ public class DataRepository {
         requireColumn(columns, StudentProfile.PLACEMENT_STATUS);
 
         Encoder statusEncoder = Encoder.placementStatus();
+        Encoder yesNoEncoder = Encoder.yesNo();
         Dataset data = new Dataset();
         String line;
         while ((line = reader.readLine()) != null) {
@@ -63,10 +64,15 @@ public class DataRepository {
                 double gpa = toFourPointScale(Double.parseDouble(parts[columns.get(CGPA_COLUMN)].trim()));
                 int internships = Integer.parseInt(parts[columns.get(StudentProfile.INTERNSHIPS)].trim());
                 int projects = Integer.parseInt(parts[columns.get(StudentProfile.PROJECTS)].trim());
-                double aptitude = Double.parseDouble(parts[columns.get(StudentProfile.APTITUDE_TEST_SCORE)].trim());
+                int workshops = Integer.parseInt(parts[columns.get(StudentProfile.WORKSHOPS)].trim());
                 double softSkills = Double.parseDouble(parts[columns.get(StudentProfile.SOFT_SKILLS_RATING)].trim());
+                boolean extracurricular =
+                        yesNoEncoder.encode(parts[columns.get(StudentProfile.EXTRACURRICULAR_ACTIVITIES)]) == 1;
+                boolean placementTraining =
+                        yesNoEncoder.encode(parts[columns.get(StudentProfile.PLACEMENT_TRAINING)]) == 1;
                 boolean placed = statusEncoder.encode(parts[columns.get(StudentProfile.PLACEMENT_STATUS)]) == 1;
-                data.add(new StudentProfile(id, gpa, internships, projects, aptitude, softSkills, placed));
+                data.add(new StudentProfile(id, gpa, internships, projects, workshops, softSkills,
+                        extracurricular, placementTraining, placed));
             } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException e) {
                 skippedRowCount++; // malformed row: skip it
             }
@@ -74,7 +80,10 @@ public class DataRepository {
         return data;
     }
 
-    /** All values of one column as text, e.g. getTrainingDataset("GPA") -> ["3", "3.56", ...]. */
+    /**
+     * All values of one column as text, e.g. getTrainingDataset("GPA") -> ["3", "3.56", ...].
+     * Yes/No columns give "Yes"/"No".
+     */
     public List<String> getTrainingDataset(String attribute) {
         requireLoaded();
         List<String> values = new ArrayList<>();
@@ -82,7 +91,7 @@ public class DataRepository {
             if (StudentProfile.PLACEMENT_STATUS.equals(attribute)) {
                 values.add(p.isPlaced() ? "Placed" : "NotPlaced");
             } else {
-                values.add(StudentProfile.formatValue(p.getFeature(attribute)));
+                values.add(StudentProfile.formatAttributeValue(attribute, p.getFeature(attribute)));
             }
         }
         return values;

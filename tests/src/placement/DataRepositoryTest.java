@@ -35,7 +35,10 @@ class DataRepositoryTest {
         StudentProfile first = data.get(0);
         assertEquals("P1", first.getStudentId());
         assertEquals(3.2, first.getGpa(), 1e-9); // CSV CGPA 8.0 -> GPA 3.2
-        assertEquals(85, first.getAptitudeScore(), 1e-9);
+        assertEquals(2, first.getWorkshops());
+        assertTrue(first.hasExtracurricularActivities());
+        assertTrue(first.hasPlacementTraining());
+        assertFalse(data.get(10).hasExtracurricularActivities()); // N1
         assertTrue(first.isPlaced());
         assertEquals(csvPath, repository.getDatasetPath());
     }
@@ -53,12 +56,13 @@ class DataRepositoryTest {
     void malformedRowsAreSkipped() throws IOException {
         Path csv = tempDir.resolve("bad.csv");
         Files.writeString(csv, TestData.toyCsv() + "X,abc,1,1,1,70,4,Yes,Yes,70,70,Placed\n"
-                + "Y,7.0,1,1,1,70,4,Yes,Yes,70,70,Maybe\n");
+                + "Y,7.0,1,1,1,70,4,Yes,Yes,70,70,Maybe\n"
+                + "Z,7.0,1,1,1,70,4,Sometimes,Yes,70,70,Placed\n");
 
         Dataset data = repository.loadDataset(csv.toString());
 
         assertEquals(20, data.size());
-        assertEquals(2, repository.getSkippedRowCount());
+        assertEquals(3, repository.getSkippedRowCount());
     }
 
     @Test
@@ -80,6 +84,9 @@ class DataRepositoryTest {
         assertEquals("3.28", gpa.get(1));
         assertEquals("Placed", status.get(0));
         assertEquals("NotPlaced", status.get(19));
+        List<String> interviewPrep = repository.getTrainingDataset(StudentProfile.PLACEMENT_TRAINING);
+        assertEquals("Yes", interviewPrep.get(0));
+        assertEquals("No", interviewPrep.get(10));
     }
 
     @Test

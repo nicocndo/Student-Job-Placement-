@@ -59,7 +59,7 @@ class PlacementControllerTest {
 
     @Test
     void getRecommendationWorksWithoutModel() {
-        assertEquals(5, controller.getRecommendation(TestData.weakStudent()).getRecommendations().size());
+        assertEquals(7, controller.getRecommendation(TestData.weakStudent()).getRecommendations().size());
     }
 
     @Test

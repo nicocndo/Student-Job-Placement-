@@ -31,8 +31,10 @@ public class SimulationConfiguration {
         rules.put(StudentProfile.GPA, List.of(2.6, 2.8, 3.0, 3.2, 3.4, 3.6, 3.8));
         rules.put(StudentProfile.INTERNSHIPS, List.of(0, 1, 2));
         rules.put(StudentProfile.PROJECTS, List.of(0, 1, 2, 3));
-        rules.put(StudentProfile.APTITUDE_TEST_SCORE, List.of(60.0, 70.0, 80.0, 90.0));
+        rules.put(StudentProfile.WORKSHOPS, List.of(0, 1, 2, 3));
         rules.put(StudentProfile.SOFT_SKILLS_RATING, List.of(3.0, 3.5, 4.0, 4.5, 5.0));
+        rules.put(StudentProfile.EXTRACURRICULAR_ACTIVITIES, List.of(false, true));
+        rules.put(StudentProfile.PLACEMENT_TRAINING, List.of(false, true));
         return rules;
     }
 

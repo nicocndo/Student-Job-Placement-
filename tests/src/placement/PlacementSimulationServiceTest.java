@@ -19,7 +19,7 @@ class PlacementSimulationServiceTest {
         // Fake model: probability = GPA / 4, so results are easy to check
         predictionService = new PlacementPredictionService(new TestData.GpaModel(true));
         service = new PlacementSimulationService(predictionService);
-        profile = new StudentProfile(2.8, 1, 2, 75, 4.0);
+        profile = new StudentProfile(2.8, 1, 2, 4.0);
         service.setStudentProfile(profile);
     }
 
@@ -83,11 +83,11 @@ class PlacementSimulationServiceTest {
     @Test
     void simulateMultipleReturnsAverageChange() {
         List<StudentProfile> students = List.of(
-                new StudentProfile(2.8, 1, 2, 75, 4.0),
-                new StudentProfile(2.4, 0, 1, 65, 3.5));
+                new StudentProfile(2.8, 1, 2, 4.0),
+                new StudentProfile(2.4, 0, 1, 3.5));
 
         // GPA +0.2 and +1 internship; GpaModel only looks at GPA -> +0.2 / 4 = +0.05 for everyone
-        double change = service.simulateMultiple(new double[]{0.2, 1, 0, 0, 0}, students);
+        double change = service.simulateMultiple(new double[]{0.2, 1, 0, 0, 0, 0, 0}, students);
 
         assertEquals(0.05, change, DELTA);
         assertEquals(2.8, students.get(0).getGpa(), DELTA); // not modified
@@ -98,7 +98,23 @@ class PlacementSimulationServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> service.simulateMultiple(new double[]{0.5}, List.of(profile)));
         assertThrows(IllegalArgumentException.class,
-                () -> service.simulateMultiple(new double[5], List.of()));
+                () -> service.simulateMultiple(new double[7], List.of()));
+    }
+
+    @Test
+    void simulatesYesNoAttributeWithoutChangingProfile() {
+        RandomForestModel model = new RandomForestModel(15, 5, 2, TestData.SEED);
+        model.train(TestData.toyDataset());
+        PlacementSimulationService rfService = new PlacementSimulationService(new PlacementPredictionService(model));
+        StudentProfile student = TestData.weakStudent();
+        rfService.setStudentProfile(student);
+
+        List<SimulationScenario> scenarios = rfService.simulate(StudentProfile.PLACEMENT_TRAINING).getScenario();
+
+        assertEquals(2, scenarios.size());
+        assertEquals(false, scenarios.get(0).getSimulatedValue());
+        assertEquals(true, scenarios.get(1).getSimulatedValue());
+        assertFalse(student.hasPlacementTraining());
     }
 
     @Test
@@ -108,6 +124,8 @@ class PlacementSimulationServiceTest {
             assertFalse(config.getValue(attribute).isEmpty());
         }
         assertEquals(List.of(0, 1, 2), config.getValue(StudentProfile.INTERNSHIPS));
+        assertEquals(List.of(0, 1, 2, 3), config.getValue(StudentProfile.WORKSHOPS));
+        assertEquals(List.of(false, true), config.getValue(StudentProfile.EXTRACURRICULAR_ACTIVITIES));
     }
 
     @Test
