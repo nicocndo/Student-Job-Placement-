@@ -26,6 +26,9 @@ public class ModelEvaluator {
      * The test data must already be preprocessed the same way as the training data.
      */
     public TrainingResult evaluate(PlacementModel model, Dataset testData) {
+        if (testData == null || testData.isEmpty()) {
+            throw new IllegalArgumentException("The test set is empty, so the model cannot be evaluated.");
+        }
         int[][] m = new int[2][2];
         for (StudentProfile p : testData.getRecords()) {
             int actual = p.isPlaced() ? PLACED : NOT_PLACED;
@@ -40,7 +43,7 @@ public class ModelEvaluator {
         int tp = m[PLACED][PLACED];
         int total = tn + fp + fn + tp;
 
-        accuracy = total == 0 ? 0.0 : (double) (tp + tn) / total;      // (TP + TN) / total
+        accuracy = (double) (tp + tn) / total;                          // (TP + TN) / total
         precision = tp + fp == 0 ? 0.0 : (double) tp / (tp + fp);       // TP / (TP + FP)
         recall = tp + fn == 0 ? 0.0 : (double) tp / (tp + fn);          // TP / (TP + FN)
         f1Score = precision + recall == 0 ? 0.0 : 2 * precision * recall / (precision + recall);

@@ -3,8 +3,8 @@ package placement;
 import java.util.Map;
 
 /**
- * A simple rule: "if ATTRIBUTE OPERATOR THRESHOLD, suggest SUGGESTED".
- * Example: ("GPA", "<", 3.2, "Raise your GPA").
+ * A simple rule: "if ATTRIBUTE OPERATOR THRESHOLD, recommend RECOMMENDATION".
+ * Example: ("Internships", "<", 1, "Gain internship experience").
  */
 public class RecommendationRule {
     private static final String[] OPERATORS = {"<", "<=", ">", ">=", "=="};
@@ -12,9 +12,9 @@ public class RecommendationRule {
     private final String attribute;
     private final String operator;
     private final double threshold;
-    private final String suggested;
+    private final String recommendation;
 
-    public RecommendationRule(String attribute, String operator, double threshold, String suggested) {
+    public RecommendationRule(String attribute, String operator, double threshold, String recommendation) {
         StudentProfile.featureIndex(attribute); // throws if the attribute name is unknown
         if (!isKnownOperator(operator)) {
             throw new IllegalArgumentException("Unknown operator: " + operator);
@@ -22,19 +22,33 @@ public class RecommendationRule {
         this.attribute = attribute;
         this.operator = operator;
         this.threshold = threshold;
-        this.suggested = suggested;
+        this.recommendation = recommendation;
+    }
+
+    /** Checks whether the rule fires for this student's profile. */
+    public boolean evaluate(StudentProfile profile) {
+        return evaluate(profile, null);
     }
 
     /**
-     * Checks whether the rule fires for this student.
+     * Checks whether the rule fires.
      *
-     * @param state optional attribute values that override the profile's values
-     *              (e.g. from profile.toAttributeMap()); may be null
+     * @param state optional attribute values that override the profile's values (may be null).
+     *              A value that is present but null means "missing" and is rejected, not treated as 0.
      */
     public boolean evaluate(StudentProfile profile, Map<String, Double> state) {
-        double value = state != null && state.containsKey(attribute)
-                ? state.get(attribute)
-                : profile.getFeature(attribute);
+        Double value;
+        if (state != null && state.containsKey(attribute)) {
+            value = state.get(attribute);
+        } else {
+            if (profile == null) {
+                throw new IllegalArgumentException("Profile must not be null.");
+            }
+            value = profile.getFeature(attribute);
+        }
+        if (value == null) {
+            throw new IllegalArgumentException("Missing value for " + attribute);
+        }
         switch (operator) {
             case "<": return value < threshold;
             case "<=": return value <= threshold;
@@ -44,7 +58,8 @@ public class RecommendationRule {
         }
     }
 
-    public String getSuggested() { return suggested; }
+    /** The advice shown to the student when the rule fires, e.g. "Gain internship experience". */
+    public String getRecommendation() { return recommendation; }
     public String getAttribute() { return attribute; }
     public String getOperator() { return operator; }
     public double getThreshold() { return threshold; }

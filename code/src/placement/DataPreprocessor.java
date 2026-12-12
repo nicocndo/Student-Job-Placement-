@@ -11,7 +11,7 @@ import java.util.Random;
  * Prepares data for the model:
  * <ul>
  *   <li>validateData: drops records with out-of-range values</li>
- *   <li>stratifiedSplit: 80/20 train/test split that keeps the Placed/NotPlaced ratio</li>
+ *   <li>splitRecords: shuffled 80/20 train/test split (seeded) that keeps the Placed/NotPlaced ratio</li>
  *   <li>fit / transform: min-max scaling of the continuous features
  *       (GPA, SoftSkillsRating). Internships, Projects and Workshops are small counts
  *       and the Yes/No attributes are already 0/1, so they are left as they are.</li>
@@ -49,27 +49,32 @@ public class DataPreprocessor {
         return valid;
     }
 
+    /** A record is valid when every attribute is inside the dataset's range (StudentProfile.validate). */
     public boolean isValid(StudentProfile p) {
-        return p != null
-                && inRange(p.getGpa(), 0, 4)
-                && p.getInternships() >= 0
-                && p.getProjects() >= 0
-                && p.getWorkshops() >= 0
-                && inRange(p.getSoftSkillsRating(), 0, 5);
+        if (p == null) {
+            return false;
+        }
+        try {
+            p.validate();
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     /**
-     * Splits the data so the train and test sets keep the same Placed / NotPlaced ratio.
-     * The same seed always gives the same split.
+     * Shuffles the records with the seed and splits them into a training and a testing set.
+     * The training set has floor(trainRatio x total) records, and both sets keep the
+     * Placed / NotPlaced ratio (stratified). The same seed always gives the same split.
      *
-     * @param trainRatio fraction for training, e.g. 0.8 for an 80/20 split
+     * @param trainRatio fraction for training, strictly between 0 and 1 (e.g. 0.8 for 80/20)
      */
-    public DataSplit stratifiedSplit(Dataset data, double trainRatio, long seed) {
+    public DataSplit splitRecords(Dataset data, double trainRatio, long seed) {
         if (data == null || data.isEmpty()) {
             throw new IllegalArgumentException("Data must not be empty.");
         }
-        if (trainRatio <= 0 || trainRatio >= 1) {
-            throw new IllegalArgumentException("trainRatio must be between 0 and 1.");
+        if (!(trainRatio > 0 && trainRatio < 1)) {
+            throw new IllegalArgumentException("trainRatio must be between 0 and 1 (exclusive), got " + trainRatio);
         }
 
         List<StudentProfile> placed = new ArrayList<>();
@@ -77,16 +82,30 @@ public class DataPreprocessor {
         for (StudentProfile p : data.getRecords()) {
             (p.isPlaced() ? placed : notPlaced).add(p);
         }
-
         Random random = new Random(seed);
         Collections.shuffle(placed, random);
         Collections.shuffle(notPlaced, random);
 
-        List<StudentProfile> train = new ArrayList<>();
-        List<StudentProfile> test = new ArrayList<>();
-        addSplit(placed, trainRatio, train, test);
-        addSplit(notPlaced, trainRatio, train, test);
+        // floor(ratio x total) training records, shared between the classes in proportion;
+        // a leftover record goes to the class with the larger fractional share
+        int trainTotal = (int) Math.floor(trainRatio * data.size() + 1e-9);
+        double placedShare = trainRatio * placed.size(), notPlacedShare = trainRatio * notPlaced.size();
+        int placedTrain = (int) Math.floor(placedShare + 1e-9);
+        int notPlacedTrain = (int) Math.floor(notPlacedShare + 1e-9);
+        while (placedTrain + notPlacedTrain < trainTotal) {
+            boolean givePlaced = placedTrain < placed.size()
+                    && (notPlacedTrain >= notPlaced.size() || placedShare - placedTrain >= notPlacedShare - notPlacedTrain);
+            if (givePlaced) {
+                placedTrain++;
+            } else {
+                notPlacedTrain++;
+            }
+        }
 
+        List<StudentProfile> train = new ArrayList<>(placed.subList(0, placedTrain));
+        train.addAll(notPlaced.subList(0, notPlacedTrain));
+        List<StudentProfile> test = new ArrayList<>(placed.subList(placedTrain, placed.size()));
+        test.addAll(notPlaced.subList(notPlacedTrain, notPlaced.size()));
         Collections.shuffle(train, random);
         Collections.shuffle(test, random);
         return new DataSplit(new Dataset(train), new Dataset(test));
@@ -178,17 +197,6 @@ public class DataPreprocessor {
         if (!isFitted()) {
             throw new IllegalStateException("Call fit() before transform().");
         }
-    }
-
-    private static void addSplit(List<StudentProfile> group, double trainRatio,
-                                 List<StudentProfile> train, List<StudentProfile> test) {
-        int trainCount = (int) Math.round(group.size() * trainRatio);
-        train.addAll(group.subList(0, trainCount));
-        test.addAll(group.subList(trainCount, group.size()));
-    }
-
-    private static boolean inRange(double value, double min, double max) {
-        return !Double.isNaN(value) && value >= min && value <= max;
     }
 
     /** Result of a train/test split. */

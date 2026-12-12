@@ -5,10 +5,11 @@ import java.util.List;
 
 /**
  * Random Forest: many decision trees, each trained on a bootstrap sample and
- * using a random subset of features at each split. The final answer is a majority vote.
+ * using a random subset of features at each split. The forest's placement probability
+ * is the average of its trees' probabilities; the class is Placed when that is at least 0.5.
  */
 public class RandomForestModel implements PlacementModel {
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     public static final int DEFAULT_NUM_TREES = 50;
     public static final int DEFAULT_MAX_DEPTH = 8;
@@ -34,6 +35,15 @@ public class RandomForestModel implements PlacementModel {
         this(DEFAULT_NUM_TREES, DEFAULT_MAX_DEPTH, DEFAULT_MIN_SAMPLES_SPLIT, seed);
     }
 
+    /** A forest made from trees that are already built (an empty list gives an untrained forest). */
+    public RandomForestModel(List<DecisionTree> builtTrees) {
+        this.numberOfTrees = builtTrees.size();
+        this.maxDepth = DEFAULT_MAX_DEPTH;
+        this.minSamplesSplit = DEFAULT_MIN_SAMPLES_SPLIT;
+        this.seed = 0;
+        this.trees.addAll(builtTrees);
+    }
+
     @Override
     public void train(Dataset trainingData) {
         if (trainingData == null || trainingData.isEmpty()) {
@@ -52,20 +62,23 @@ public class RandomForestModel implements PlacementModel {
         }
     }
 
-    /** Fraction of trees that vote "Placed". */
+    /** Average of the trees' Placed probabilities (0.0 - 1.0). */
     @Override
     public double predictProbability(double[] features) {
-        return (double) countPlacedVotes(features) / trees.size();
+        if (!isTrained()) {
+            throw new IllegalStateException("Model has not been trained.");
+        }
+        double sum = 0;
+        for (DecisionTree tree : trees) {
+            sum += tree.predictProbability(features);
+        }
+        return sum / trees.size();
     }
 
+    /** PLACED when the forest's probability is at least 0.5, otherwise NOT_PLACED. */
     @Override
     public int predictClass(double[] features) {
-        return majorityVote(features);
-    }
-
-    /** PLACED if more than half the trees vote Placed (a tie counts as NOT_PLACED). */
-    public int majorityVote(double[] features) {
-        return countPlacedVotes(features) * 2 > trees.size() ? PLACED : NOT_PLACED;
+        return predictProbability(features) >= 0.5 ? PLACED : NOT_PLACED;
     }
 
     @Override
@@ -80,18 +93,5 @@ public class RandomForestModel implements PlacementModel {
     /** Number of trees actually trained (0 before training). */
     public int getTrainedTreeCount() {
         return trees.size();
-    }
-
-    private int countPlacedVotes(double[] features) {
-        if (!isTrained()) {
-            throw new IllegalStateException("Model has not been trained.");
-        }
-        int votes = 0;
-        for (DecisionTree tree : trees) {
-            if (tree.predict(features) == PLACED) {
-                votes++;
-            }
-        }
-        return votes;
     }
 }

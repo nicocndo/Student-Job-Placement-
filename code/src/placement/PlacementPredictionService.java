@@ -37,9 +37,16 @@ public class PlacementPredictionService {
         return model != null && model.isTrained();
     }
 
+    /**
+     * Predicts placement for a valid profile. The model is asked once for the probability;
+     * the class is Placed (1) when the probability is at least 0.5.
+     *
+     * @throws IllegalArgumentException if the profile is missing or out of range
+     * @throws ModelNotFoundException   if no trained model is available
+     */
     public PredictionResult predict(StudentProfile profile) {
-        double[] features = toFeatures(profile);
-        return new PredictionResult(model.predictClass(features), model.predictProbability(features));
+        double probability = predictProbability(profile);
+        return new PredictionResult(probability >= 0.5 ? PlacementModel.PLACED : PlacementModel.NOT_PLACED, probability);
     }
 
     public double predictProbability(StudentProfile profile) {
@@ -49,7 +56,7 @@ public class PlacementPredictionService {
     /** Saves the model and its preprocessing settings. */
     public void saveModel(String path) throws IOException {
         if (!isReady()) {
-            throw new IllegalStateException("No trained model to save.");
+            throw new ModelNotFoundException("No trained model to save.");
         }
         modelRepository.setModelPath(path);
         modelRepository.saveModel(model);
@@ -68,8 +75,9 @@ public class PlacementPredictionService {
         if (profile == null) {
             throw new IllegalArgumentException("Profile must not be null.");
         }
+        profile.validate();
         if (!isReady()) {
-            throw new IllegalStateException("No trained model. Train or load a model first.");
+            throw new ModelNotFoundException("No trained model is available, so the prediction cannot be performed.");
         }
         return preprocessor.transformProfile(profile);
     }

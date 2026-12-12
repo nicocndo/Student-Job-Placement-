@@ -69,6 +69,14 @@ public class DecisionTree implements Serializable {
         return findLeaf(features).placedFraction;
     }
 
+    /** The root node of the trained tree (for inspecting the splits). */
+    public Node getRoot() {
+        if (root == null) {
+            throw new IllegalStateException("Tree has not been trained.");
+        }
+        return root;
+    }
+
     /** Depth of the trained tree (a single leaf has depth 0). */
     public int getDepth() {
         if (root == null) {
@@ -232,8 +240,8 @@ public class DecisionTree implements Serializable {
         public double getGain() { return gain; }
     }
 
-    /** A tree node: either a leaf with a prediction, or a split with two children. */
-    static class Node implements Serializable {
+    /** A tree node: either a leaf with a prediction, or a split "feature <= threshold" with two children. */
+    public static class Node implements Serializable {
         private static final long serialVersionUID = 1L;
 
         final int featureIndex;
@@ -260,8 +268,20 @@ public class DecisionTree implements Serializable {
             return new Node(featureIndex, threshold, left, right, placedFraction);
         }
 
-        boolean isLeaf() {
+        public boolean isLeaf() {
             return left == null;
         }
+
+        /** Name of the feature this node splits on (null for a leaf). */
+        public String getFeature() {
+            return isLeaf() ? null : StudentProfile.FEATURE_NAMES[featureIndex];
+        }
+
+        public double getThreshold() { return threshold; }
+        /** Records with feature <= threshold go left. */
+        public Node getLeft() { return left; }
+        public Node getRight() { return right; }
+        /** Share of Placed training records that reached this node. */
+        public double getPlacedFraction() { return placedFraction; }
     }
 }

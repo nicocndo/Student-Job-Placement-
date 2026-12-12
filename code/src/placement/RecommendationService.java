@@ -25,20 +25,13 @@ public class RecommendationService {
      */
     public static List<RecommendationRule> defaultRules() {
         List<RecommendationRule> rules = new ArrayList<>();
-        rules.add(new RecommendationRule(StudentProfile.GPA, "<", 3.2,
-                "Raise your GPA by focusing on core courses and exam preparation"));
-        rules.add(new RecommendationRule(StudentProfile.INTERNSHIPS, "<", 1,
-                "Complete at least one internship to gain industry experience"));
-        rules.add(new RecommendationRule(StudentProfile.PROJECTS, "<", 2,
-                "Build more hands-on projects to show practical skills"));
-        rules.add(new RecommendationRule(StudentProfile.WORKSHOPS, "<", 2,
-                "Attend workshops or earn certifications in your field"));
-        rules.add(new RecommendationRule(StudentProfile.SOFT_SKILLS_RATING, "<", 4.5,
-                "Improve soft skills such as communication, teamwork and presentations"));
-        rules.add(new RecommendationRule(StudentProfile.EXTRACURRICULAR_ACTIVITIES, "<", 1,
-                "Join extracurricular activities such as clubs, sports or volunteering"));
-        rules.add(new RecommendationRule(StudentProfile.PLACEMENT_TRAINING, "<", 1,
-                "Attend interview prep (placement training) sessions"));
+        rules.add(new RecommendationRule(StudentProfile.GPA, "<", 3.2, "Raise your GPA"));
+        rules.add(new RecommendationRule(StudentProfile.INTERNSHIPS, "<", 1, "Gain internship experience"));
+        rules.add(new RecommendationRule(StudentProfile.PROJECTS, "<", 2, "Complete more projects"));
+        rules.add(new RecommendationRule(StudentProfile.WORKSHOPS, "<", 2, "Attend workshops or earn certifications"));
+        rules.add(new RecommendationRule(StudentProfile.SOFT_SKILLS_RATING, "<", 4.5, "Improve your soft skills"));
+        rules.add(new RecommendationRule(StudentProfile.EXTRACURRICULAR_ACTIVITIES, "<", 1, "Join extracurricular activities"));
+        rules.add(new RecommendationRule(StudentProfile.PLACEMENT_TRAINING, "<", 1, "Attend interview prep (placement training)"));
         return rules;
     }
 
@@ -51,33 +44,34 @@ public class RecommendationService {
         return byType;
     }
 
-    public RecommendationResult generateRecommendation(StudentProfile profile) {
+    /** Checks every rule; each rule that fires adds its recommendation and a personalized detail line. */
+    public RecommendationResult generateRecommendations(StudentProfile profile) {
         if (profile == null) {
             throw new IllegalArgumentException("Profile must not be null.");
         }
         Map<String, Double> state = profile.toAttributeMap();
         List<String> recommendations = new ArrayList<>();
+        List<String> details = new ArrayList<>();
         for (RecommendationRule rule : rules) {
             if (rule.evaluate(profile, state)) {
                 String attribute = rule.getAttribute();
-                recommendations.add(String.format("%s (%s: current %s, target %s)",
-                        rule.getSuggested(), StudentProfile.displayName(attribute),
-                        StudentProfile.formatAttributeValue(attribute, state.get(attribute)),
-                        targetText(rule)));
+                recommendations.add(rule.getRecommendation());
+                details.add(String.format("%s: current %s, target %s", StudentProfile.displayName(attribute),
+                        StudentProfile.formatAttributeValue(attribute, state.get(attribute)), targetText(rule)));
             }
         }
-        return new RecommendationResult(recommendations);
+        return new RecommendationResult(recommendations, details);
     }
 
     /**
      * "<" rules mean "reach at least the threshold", ">" rules mean "stay at most".
-     * For Yes/No attributes the target is simply "Yes".
+     * For Yes/No attributes the target is "Yes" (or the opposite of an "==" value).
      */
     private static String targetText(RecommendationRule rule) {
-        if (StudentProfile.isYesNoFeature(rule.getAttribute())) {
-            return "Yes";
-        }
         String value = StudentProfile.formatValue(rule.getThreshold());
+        if (StudentProfile.isYesNoFeature(rule.getAttribute())) {
+            return "==".equals(rule.getOperator()) && rule.getThreshold() >= 0.5 ? "No" : "Yes";
+        }
         switch (rule.getOperator()) {
             case "<": return "at least " + value;
             case "<=": return "above " + value;

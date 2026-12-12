@@ -39,7 +39,7 @@ public class ModelTrainingService {
         if (validData.size() < 2) {
             throw new IllegalArgumentException("Not enough valid records to train a model.");
         }
-        DataPreprocessor.DataSplit split = preprocessor.stratifiedSplit(validData, TRAIN_RATIO, seed);
+        DataPreprocessor.DataSplit split = preprocessor.splitRecords(validData, TRAIN_RATIO, seed);
 
         // Learn scaling from the training set only, then apply it to both sets
         Dataset train = preprocessor.fitTransform(split.getTrainingSet());

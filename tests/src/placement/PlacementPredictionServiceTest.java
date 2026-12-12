@@ -4,68 +4,39 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/** UT-07 - PlacementPredictionService::predict(). A fake model stands in for the saved model. */
 class PlacementPredictionServiceTest {
-    private static final double DELTA = 1e-9;
+    private static final double DELTA = 1e-4;
+    private final StudentProfile profile9 = TestData.profile("9");
 
     @Test
-    void predictReturnsProbabilityAndClass() {
-        PlacementPredictionService service = new PlacementPredictionService(new TestData.GpaModel(true));
-
-        PredictionResult result = service.predict(new StudentProfile(3.2, 1, 2, 4.5));
-
-        assertEquals(0.8, result.getProbability(), DELTA);
-        assertEquals(PlacementModel.PLACED, result.getPredictedClass());
-        assertTrue(result.isPlaced());
-        assertEquals("Placed", result.getLabel());
-    }
-
-    @Test
-    void lowProbabilityIsNotPlaced() {
-        PlacementPredictionService service = new PlacementPredictionService(new TestData.GpaModel(true));
-
-        PredictionResult result = service.predict(new StudentProfile(1.2, 0, 0, 3.0));
-
-        assertEquals(PlacementModel.NOT_PLACED, result.getPredictedClass());
-        assertEquals("Not Placed", result.getLabel());
-    }
-
-    @Test
-    void inputIsScaledWithTheModelsPreprocessingConfig() {
-        DataPreprocessor preprocessor = new DataPreprocessor();
-        preprocessor.fit(TestData.toyDataset()); // GPA range 2.6 .. 3.56
-        PlacementPredictionService service = new PlacementPredictionService();
-        service.setModel(new TestData.GpaModel(true), preprocessor.getConfiguration());
-
-        // GpaModel sees the scaled GPA: (3.56 - 2.6) / 0.96 = 1.0 -> probability 1.0 / 4 = 0.25
-        assertEquals(0.25, service.predictProbability(new StudentProfile(3.56, 1, 2, 4.5)), DELTA);
-    }
-
-    @Test
-    void worksWithRealRandomForest() {
-        RandomForestModel model = new RandomForestModel(15, 5, 2, TestData.SEED);
-        model.train(TestData.toyDataset());
+    void predictsWithTheSavedModel() {
+        TestData.ScriptedModel model = new TestData.ScriptedModel(0.35);
         PlacementPredictionService service = new PlacementPredictionService(model);
 
-        assertTrue(service.predict(TestData.strongStudent()).isPlaced());
-        assertFalse(service.predict(TestData.weakStudent()).isPlaced());
+        PredictionResult result = service.predict(profile9);
+
+        assertNotNull(result);
+        assertEquals(PlacementModel.NOT_PLACED, result.getPredictedClass());
+        assertEquals(0.35, result.getProbability(), DELTA);
+        assertEquals(1, model.predictProbabilityCalls); // the model is called exactly once
     }
 
     @Test
-    void noModelThrows() {
-        PlacementPredictionService service = new PlacementPredictionService();
-        assertFalse(service.isReady());
-        assertThrows(IllegalStateException.class, () -> service.predict(TestData.strongStudent()));
+    void probability050IsPlaced() {
+        PredictionResult result = new PlacementPredictionService(new TestData.ScriptedModel(0.50)).predict(profile9);
+        assertEquals(PlacementModel.PLACED, result.getPredictedClass());
     }
 
     @Test
-    void untrainedModelThrows() {
-        PlacementPredictionService service = new PlacementPredictionService(new TestData.GpaModel(false));
-        assertThrows(IllegalStateException.class, () -> service.predict(TestData.strongStudent()));
+    void probability049IsNotPlaced() {
+        PredictionResult result = new PlacementPredictionService(new TestData.ScriptedModel(0.49)).predict(profile9);
+        assertEquals(PlacementModel.NOT_PLACED, result.getPredictedClass());
     }
 
     @Test
-    void nullProfileThrows() {
-        PlacementPredictionService service = new PlacementPredictionService(new TestData.GpaModel(true));
-        assertThrows(IllegalArgumentException.class, () -> service.predict(null));
+    void noSavedModelIsRejected() {
+        PlacementPredictionService service = new PlacementPredictionService(); // no model loaded
+        assertThrows(ModelNotFoundException.class, () -> service.predict(profile9));
     }
 }

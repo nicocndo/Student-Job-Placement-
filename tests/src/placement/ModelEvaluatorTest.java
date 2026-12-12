@@ -2,94 +2,65 @@ package placement;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/** UT-06 - ModelEvaluator::evaluate(). The fake model predicts Placed when GPA >= 3.0. */
 class ModelEvaluatorTest {
-    private static final double DELTA = 1e-9;
+    private static final double DELTA = 1e-4;
     private final ModelEvaluator evaluator = new ModelEvaluator();
-    private final PlacementModel model = new TestData.GpaModel(true); // Placed if GPA > 2.0
+    private final PlacementModel model = new TestData.GpaThresholdModel(3.0);
 
-    /** TP=2, FN=1, FP=1, TN=2 with the GpaModel. */
-    private Dataset mixedTestData() {
-        return new Dataset(List.of(
-                new StudentProfile(3.6, 1, 1, 4, true),    // TP
-                new StudentProfile(3.2, 1, 1, 4, true),    // TP
-                new StudentProfile(1.6, 1, 1, 4, true),    // FN
-                new StudentProfile(2.8, 1, 1, 4, false),   // FP
-                new StudentProfile(1.2, 1, 1, 4, false),   // TN
-                new StudentProfile(0.8, 1, 1, 4, false))); // TN
+    @Test
+    void computesAccuracyPrecisionAndRecall() {
+        // TP = 4, TN = 4, FP = 1, FN = 1
+        Dataset test = records(new double[]{3.2, 3.3, 3.4, 3.5}, new double[]{2.7},   // actually Placed
+                               new double[]{2.6, 2.7, 2.8, 2.9}, new double[]{3.1});  // actually NotPlaced
+
+        TrainingResult report = evaluator.evaluate(model, test);
+
+        assertEquals(0.80, report.getAccuracy(), DELTA);   // (4 + 4) / 10
+        assertEquals(0.80, report.getPrecision(), DELTA);  // 4 / (4 + 1)
+        assertEquals(0.80, report.getRecall(), DELTA);     // 4 / (4 + 1)
     }
 
     @Test
-    void evaluateBuildsConfusionMatrix() {
-        evaluator.evaluate(model, mixedTestData());
-        int[][] m = evaluator.getConfusionMatrix();
-
-        assertEquals(2, m[PlacementModel.NOT_PLACED][PlacementModel.NOT_PLACED]); // TN
-        assertEquals(1, m[PlacementModel.NOT_PLACED][PlacementModel.PLACED]);     // FP
-        assertEquals(1, m[PlacementModel.PLACED][PlacementModel.NOT_PLACED]);     // FN
-        assertEquals(2, m[PlacementModel.PLACED][PlacementModel.PLACED]);         // TP
+    void tenOfTenCorrect() {
+        Dataset test = records(new double[]{3.2, 3.3, 3.4, 3.5, 3.6}, new double[]{},
+                               new double[]{2.6, 2.7, 2.8, 2.9, 2.95}, new double[]{});
+        assertEquals(1.00, evaluator.evaluate(model, test).getAccuracy(), DELTA);
     }
 
     @Test
-    void getAccuracyPrecisionRecallF1() {
-        evaluator.evaluate(model, mixedTestData());
-
-        assertEquals(4.0 / 6.0, evaluator.getAccuracy(), DELTA);
-        assertEquals(2.0 / 3.0, evaluator.getPrecision(), DELTA);
-        assertEquals(2.0 / 3.0, evaluator.getRecall(), DELTA);
-        assertEquals(2.0 / 3.0, evaluator.getF1Score(), DELTA);
+    void zeroOfTenCorrect() {
+        Dataset test = records(new double[]{}, new double[]{2.6, 2.7, 2.8, 2.9, 2.95},
+                               new double[]{}, new double[]{3.2, 3.3, 3.4, 3.5, 3.6});
+        assertEquals(0.00, evaluator.evaluate(model, test).getAccuracy(), DELTA);
     }
 
     @Test
-    void precisionAndRecallDiffer() {
-        // TN=1, FP=0, FN=2, TP=1  -> precision 1.0, recall 1/3
-        Dataset data = new Dataset(List.of(
-                new StudentProfile(3.6, 1, 1, 4, true),
-                new StudentProfile(1.6, 1, 1, 4, true),
-                new StudentProfile(1.2, 1, 1, 4, true),
-                new StudentProfile(0.8, 1, 1, 4, false)));
-
-        evaluator.evaluate(model, data);
-
-        assertEquals(0.5, evaluator.getAccuracy(), DELTA);
-        assertEquals(1.0, evaluator.getPrecision(), DELTA);
-        assertEquals(1.0 / 3.0, evaluator.getRecall(), DELTA);
-        assertEquals(0.5, evaluator.getF1Score(), DELTA); // 2 * 1 * (1/3) / (4/3)
+    void noPredictedPlacedGivesPrecisionZero() {
+        // Every GPA is below 3.0, so TP + FP = 0
+        Dataset test = records(new double[]{}, new double[]{2.7, 2.8}, new double[]{2.6, 2.9}, new double[]{});
+        assertEquals(0.0, evaluator.evaluate(model, test).getPrecision(), DELTA);
     }
 
     @Test
-    void evaluateReturnsTrainingResultWithSameMetrics() {
-        TrainingResult result = evaluator.evaluate(model, mixedTestData());
-
-        assertSame(model, result.getModel());
-        assertEquals(6, result.getTestSize());
-        assertEquals(evaluator.getAccuracy(), result.getAccuracy(), DELTA);
-        assertEquals(evaluator.getF1Score(), result.getF1Score(), DELTA);
+    void emptyTestSetIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> evaluator.evaluate(model, new Dataset()));
     }
 
-    @Test
-    void emptyTestDataGivesZeros() {
-        evaluator.evaluate(model, new Dataset());
-
-        assertEquals(0.0, evaluator.getAccuracy(), DELTA);
-        assertEquals(0.0, evaluator.getPrecision(), DELTA);
-        assertEquals(0.0, evaluator.getRecall(), DELTA);
-        assertEquals(0.0, evaluator.getF1Score(), DELTA);
-    }
-
-    @Test
-    void noPlacedPredictionsGivesZeroPrecision() {
-        Dataset lowGpa = new Dataset(List.of(
-                new StudentProfile(1.2, 1, 1, 4, true),
-                new StudentProfile(0.8, 1, 1, 4, false)));
-
-        evaluator.evaluate(model, lowGpa);
-
-        assertEquals(0.0, evaluator.getPrecision(), DELTA);
-        assertEquals(0.0, evaluator.getRecall(), DELTA);
-        assertEquals(0.5, evaluator.getAccuracy(), DELTA);
+    /** Builds records from GPAs: placed students the model gets right / wrong, then not-placed right / wrong. */
+    private static Dataset records(double[] placedRight, double[] placedWrong, double[] notPlacedRight, double[] notPlacedWrong) {
+        List<StudentProfile> list = new ArrayList<>();
+        for (double[] group : new double[][]{placedRight, placedWrong}) {
+            for (double gpa : group) list.add(new StudentProfile("", gpa, 1, 1, 1, 4.0, true, true, true));
+        }
+        for (double[] group : new double[][]{notPlacedRight, notPlacedWrong}) {
+            for (double gpa : group) list.add(new StudentProfile("", gpa, 1, 1, 1, 4.0, true, true, false));
+        }
+        return new Dataset(list);
     }
 }

@@ -1,85 +1,63 @@
 package placement;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/** UT-05 - RandomForestModel::predictProbability(). */
 class RandomForestModelTest {
-    private Dataset data;
-    private RandomForestModel model;
-    private final double[] strong = TestData.strongStudent().toFeatureArray();
-    private final double[] weak = TestData.weakStudent().toFeatureArray();
+    private static final double DELTA = 1e-4;
+    private final double[] profile = TestData.profile("39").toFeatureArray();
 
-    @BeforeEach
-    void setUp() {
-        data = TestData.toyDataset();
-        model = new RandomForestModel(15, 5, 2, TestData.SEED);
+    @Test
+    void averagesTheTreesProbabilities() {
+        RandomForestModel forest = forestOf(0.90, 0.80, 0.30, 0.70, 0.40);
+
+        double probability = forest.predictProbability(profile);
+
+        assertEquals(0.62, probability, DELTA); // (0.90 + 0.80 + 0.30 + 0.70 + 0.40) / 5
     }
 
     @Test
-    void notTrainedBeforeTraining() {
-        assertFalse(model.isTrained());
-        assertEquals(0, model.getTrainedTreeCount());
-        assertThrows(IllegalStateException.class, () -> model.predictProbability(strong));
+    void allTreesSayPlaced() {
+        assertEquals(1.00, forestOf(1.0, 1.0, 1.0, 1.0, 1.0).predictProbability(profile), DELTA);
     }
 
     @Test
-    void trainBuildsAllTrees() {
-        model.train(data);
-        assertTrue(model.isTrained());
-        assertEquals(15, model.getTrainedTreeCount());
-        assertEquals(15, model.getNumberOfTrees());
+    void allTreesSayNotPlaced() {
+        assertEquals(0.00, forestOf(0.0, 0.0, 0.0, 0.0, 0.0).predictProbability(profile), DELTA);
     }
 
     @Test
-    void probabilityIsBetweenZeroAndOne() {
-        model.train(data);
-        for (StudentProfile p : data.getRecords()) {
-            double probability = model.predictProbability(p.toFeatureArray());
-            assertTrue(probability >= 0.0 && probability <= 1.0);
+    void noTrainedTreesIsRejected() {
+        RandomForestModel untrained = new RandomForestModel(5, 3, 2, TestData.SEED);
+        assertThrows(IllegalStateException.class, () -> untrained.predictProbability(profile));
+    }
+
+    /** A forest of fake trees that always return the given probabilities. */
+    private static RandomForestModel forestOf(double... probabilities) {
+        List<DecisionTree> trees = new ArrayList<>();
+        for (double p : probabilities) {
+            trees.add(new FixedTree(p));
         }
+        return new RandomForestModel(trees);
     }
 
-    @Test
-    void predictsStrongStudentPlacedAndWeakStudentNotPlaced() {
-        model.train(data);
+    private static class FixedTree extends DecisionTree {
+        private static final long serialVersionUID = 1L;
+        private final double probability;
 
-        assertEquals(PlacementModel.PLACED, model.predictClass(strong));
-        assertTrue(model.predictProbability(strong) > 0.5);
-        assertEquals(PlacementModel.NOT_PLACED, model.predictClass(weak));
-        assertTrue(model.predictProbability(weak) < 0.5);
-    }
-
-    @Test
-    void predictClassIsMajorityVote() {
-        model.train(data);
-        for (StudentProfile p : data.getRecords()) {
-            double[] f = p.toFeatureArray();
-            int expected = model.predictProbability(f) > 0.5 ? PlacementModel.PLACED : PlacementModel.NOT_PLACED;
-            assertEquals(expected, model.predictClass(f));
-            assertEquals(expected, model.majorityVote(f));
+        FixedTree(double probability) {
+            super(1, 2);
+            this.probability = probability;
         }
-    }
 
-    @Test
-    void sameSeedGivesSameResults() {
-        RandomForestModel other = new RandomForestModel(15, 5, 2, TestData.SEED);
-        model.train(data);
-        other.train(data);
-
-        for (StudentProfile p : data.getRecords()) {
-            assertEquals(model.predictProbability(p.toFeatureArray()), other.predictProbability(p.toFeatureArray()));
+        @Override
+        public double predictProbability(double[] features) {
+            return probability;
         }
-    }
-
-    @Test
-    void trainingRejectsEmptyData() {
-        assertThrows(IllegalArgumentException.class, () -> model.train(new Dataset()));
-    }
-
-    @Test
-    void numberOfTreesMustBePositive() {
-        assertThrows(IllegalArgumentException.class, () -> new RandomForestModel(0, 5, 2, 1L));
     }
 }

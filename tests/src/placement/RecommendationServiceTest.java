@@ -3,94 +3,48 @@ package placement;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/** UT-09 - RecommendationService::generateRecommendations(), with the rules configured in the test plan. */
 class RecommendationServiceTest {
-    private final RecommendationService service = new RecommendationService();
+    private final RecommendationService service = new RecommendationService(List.of(
+            new RecommendationRule(StudentProfile.INTERNSHIPS, "<", 1, "Gain internship experience"),
+            new RecommendationRule(StudentProfile.PROJECTS, "<", 2, "Complete more projects"),
+            new RecommendationRule(StudentProfile.WORKSHOPS, "<", 1, "Attend workshops or earn certifications"),
+            new RecommendationRule(StudentProfile.SOFT_SKILLS_RATING, "<", 4.0, "Improve your soft skills"),
+            new RecommendationRule(StudentProfile.PLACEMENT_TRAINING, "==", 0, "Attend career prep training")));
 
     @Test
-    void weakStudentGetsAllSevenRecommendations() {
-        RecommendationResult result = service.generateRecommendation(TestData.weakStudent());
+    void studentBelowSeveralThresholdsGetsFourRecommendations() {
+        RecommendationResult result = service.generateRecommendations(TestData.profile("23"));
 
-        assertTrue(result.hasRecommendations());
-        assertEquals(7, result.getRecommendations().size());
+        assertEquals(4, result.getRecommendations().size());
+        assertTrue(result.getRecommendations().contains("Gain internship experience"));
+        assertFalse(result.getRecommendations().contains("Attend career prep training")); // career prep = Yes
     }
 
     @Test
-    void strongStudentGetsNoRecommendations() {
-        RecommendationResult result = service.generateRecommendation(TestData.strongStudent());
-
-        assertFalse(result.hasRecommendations());
+    void studentMeetingEveryThresholdGetsNone() {
+        RecommendationResult result = service.generateRecommendations(TestData.profile("39"));
+        assertTrue(result.getRecommendations().isEmpty());
     }
 
     @Test
-    void onlyMatchingRulesProducePersonalizedText() {
-        // Only internships (0 < 1) is below its target
-        StudentProfile profile = new StudentProfile("s", 3.4, 0, 3, 2, 4.8, true, true, false);
-
-        List<String> recommendations = service.generateRecommendation(profile).getRecommendations();
-
-        assertEquals(1, recommendations.size());
-        assertTrue(recommendations.get(0).contains("internship"));
-        assertTrue(recommendations.get(0).contains("current 0"));
-        assertTrue(recommendations.get(0).contains("target at least 1"));
+    void softSkills40DoesNotTrigger() {
+        assertTrue(service.generateRecommendations(withSoftSkills(4.0)).getRecommendations().isEmpty()); // boundary
     }
 
     @Test
-    void yesNoAttributesShowYesAndNo() {
-        // Only interview prep (placement training) is missing
-        StudentProfile profile = new StudentProfile("s", 3.4, 1, 3, 2, 4.8, true, false, false);
-
-        List<String> recommendations = service.generateRecommendation(profile).getRecommendations();
-
-        assertEquals(1, recommendations.size());
-        assertTrue(recommendations.get(0).contains("Interview Prep: current No, target Yes"));
+    void softSkills39Triggers() {
+        assertEquals(List.of("Improve your soft skills"),
+                service.generateRecommendations(withSoftSkills(3.9)).getRecommendations());
     }
 
-    @Test
-    void workshopRuleTargetsAtLeastTwo() {
-        StudentProfile profile = new StudentProfile("s", 3.4, 1, 3, 1, 4.8, true, true, false);
-
-        List<String> recommendations = service.generateRecommendation(profile).getRecommendations();
-
-        assertEquals(1, recommendations.size());
-        assertTrue(recommendations.get(0).contains("Workshops / Certifications: current 1, target at least 2"));
-    }
-
-    @Test
-    void usesCustomRules() {
-        RecommendationService custom = new RecommendationService(List.of(
-                new RecommendationRule(StudentProfile.SOFT_SKILLS_RATING, "<", 4.9, "Practice presentations")));
-
-        RecommendationResult result = custom.generateRecommendation(TestData.strongStudent()); // soft skills 4.8
-
-        assertEquals(1, result.getRecommendations().size());
-        assertTrue(result.getRecommendations().get(0).startsWith("Practice presentations"));
-    }
-
-    @Test
-    void displayRecTypeGroupsRulesByAttribute() {
-        RecommendationService custom = new RecommendationService(List.of(
-                new RecommendationRule(StudentProfile.GPA, "<", 3.2, "a"),
-                new RecommendationRule(StudentProfile.GPA, "<", 2.8, "b"),
-                new RecommendationRule(StudentProfile.PROJECTS, "<", 2, "c")));
-
-        Map<String, List<RecommendationRule>> types = custom.displayRecType();
-
-        assertEquals(2, types.size());
-        assertEquals(2, types.get(StudentProfile.GPA).size());
-        assertEquals(1, types.get(StudentProfile.PROJECTS).size());
-    }
-
-    @Test
-    void defaultRulesCoverEveryFeature() {
-        assertEquals(StudentProfile.NUM_FEATURES, service.displayRecType().size());
-    }
-
-    @Test
-    void nullProfileThrows() {
-        assertThrows(IllegalArgumentException.class, () -> service.generateRecommendation(null));
+    /** Profile 39 (meets every threshold) with only the soft skills rating changed. */
+    private static StudentProfile withSoftSkills(double rating) {
+        StudentProfile profile = TestData.profile("39");
+        profile.setAttribute(StudentProfile.SOFT_SKILLS_RATING, rating);
+        return profile;
     }
 }

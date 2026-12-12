@@ -2,56 +2,45 @@ package placement;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/** UT-08 - RecommendationRule::evaluate(). */
 class RecommendationRuleTest {
-    private final RecommendationRule gpaRule =
-            new RecommendationRule(StudentProfile.GPA, "<", 3.2, "Raise your GPA");
+    private final RecommendationRule internshipRule =
+            new RecommendationRule(StudentProfile.INTERNSHIPS, "<", 1, "Gain internship experience");
 
     @Test
-    void firesWhenValueIsBelowThreshold() {
-        assertTrue(gpaRule.evaluate(new StudentProfile(2.88, 1, 2, 4.5), null));
+    void firesForStudentWithoutInternships() {
+        StudentProfile profile2 = TestData.profile("2"); // internships = 0
+
+        assertTrue(internshipRule.evaluate(profile2));
+        assertEquals("Gain internship experience", internshipRule.getRecommendation());
     }
 
     @Test
-    void doesNotFireAtOrAboveThreshold() {
-        assertFalse(gpaRule.evaluate(new StudentProfile(3.2, 1, 2, 4.5), null));
-        assertFalse(gpaRule.evaluate(new StudentProfile(3.64, 1, 2, 4.5), null));
+    void oneInternshipDoesNotFire() {
+        assertFalse(internshipRule.evaluate(withInternships(1))); // boundary
     }
 
     @Test
-    void supportsAllOperators() {
-        StudentProfile p = new StudentProfile(3.2, 1, 2, 4.5);
-        assertTrue(new RecommendationRule(StudentProfile.GPA, "<=", 3.2, "x").evaluate(p, null));
-        assertFalse(new RecommendationRule(StudentProfile.GPA, ">", 3.2, "x").evaluate(p, null));
-        assertTrue(new RecommendationRule(StudentProfile.GPA, ">=", 3.2, "x").evaluate(p, null));
-        assertTrue(new RecommendationRule(StudentProfile.GPA, "==", 3.2, "x").evaluate(p, null));
+    void twoInternshipsDoNotFire() {
+        assertFalse(internshipRule.evaluate(withInternships(2)));
     }
 
     @Test
-    void stateValueOverridesProfileValue() {
-        StudentProfile p = new StudentProfile(3.6, 1, 2, 4.5);
-        assertTrue(gpaRule.evaluate(p, Map.of(StudentProfile.GPA, 2.8)));
-        assertFalse(gpaRule.evaluate(p, Map.of(StudentProfile.INTERNSHIPS, 0.0))); // GPA not in state
+    void missingInternshipsIsRejectedNotTreatedAsZero() {
+        Map<String, Double> missing = new HashMap<>();
+        missing.put(StudentProfile.INTERNSHIPS, null);
+
+        assertThrows(IllegalArgumentException.class, () -> internshipRule.evaluate(TestData.profile("2"), missing));
     }
 
-    @Test
-    void worksForIntegerAttributes() {
-        RecommendationRule rule = new RecommendationRule(StudentProfile.INTERNSHIPS, "<", 1, "Do an internship");
-        assertTrue(rule.evaluate(new StudentProfile(3.2, 0, 2, 4.5), null));
-        assertFalse(rule.evaluate(new StudentProfile(3.2, 1, 2, 4.5), null));
-    }
-
-    @Test
-    void getSuggestedReturnsText() {
-        assertEquals("Raise your GPA", gpaRule.getSuggested());
-    }
-
-    @Test
-    void invalidRulesThrow() {
-        assertThrows(IllegalArgumentException.class, () -> new RecommendationRule("Height", "<", 1, "x"));
-        assertThrows(IllegalArgumentException.class, () -> new RecommendationRule(StudentProfile.GPA, "!=", 1, "x"));
+    private static StudentProfile withInternships(int internships) {
+        StudentProfile profile = TestData.profile("2");
+        profile.setAttribute(StudentProfile.INTERNSHIPS, internships);
+        return profile;
     }
 }

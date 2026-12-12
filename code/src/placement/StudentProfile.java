@@ -29,6 +29,14 @@ public class StudentProfile implements Serializable {
     };
     public static final int NUM_FEATURES = FEATURE_NAMES.length;
 
+    /**
+     * Valid range of each numeric attribute: the range found in the Kaggle dataset
+     * (GPA 2.6 - 3.64 is CGPA 6.5 - 9.1 on the 4.0 scale). Yes/No attributes are always valid.
+     */
+    public static final double MIN_GPA = 2.6, MAX_GPA = 3.64;
+    public static final int MAX_INTERNSHIPS = 2, MAX_PROJECTS = 3, MAX_WORKSHOPS = 3;
+    public static final double MIN_SOFT_SKILLS = 3.0, MAX_SOFT_SKILLS = 4.8;
+
     private String studentId;
     private double gpa;
     private int internships;
@@ -79,6 +87,36 @@ public class StudentProfile implements Serializable {
     public boolean hasExtracurricularActivities() { return extracurricularActivities; }
     public boolean hasPlacementTraining() { return placementTraining; }
     public boolean isPlaced() { return placed; }
+
+    /**
+     * Checks every attribute against the range found in the dataset.
+     *
+     * @throws IllegalArgumentException naming the first attribute that is out of range
+     */
+    public void validate() {
+        for (String attribute : FEATURE_NAMES) {
+            validateValue(attribute, getFeature(attribute));
+        }
+    }
+
+    /** Throws IllegalArgumentException if the value is outside the attribute's valid range. */
+    public static void validateValue(String attribute, double value) {
+        double min = 0, max;
+        switch (attribute) {
+            case GPA: min = MIN_GPA; max = MAX_GPA; break;
+            case INTERNSHIPS: max = MAX_INTERNSHIPS; break;
+            case PROJECTS: max = MAX_PROJECTS; break;
+            case WORKSHOPS: max = MAX_WORKSHOPS; break;
+            case SOFT_SKILLS_RATING: min = MIN_SOFT_SKILLS; max = MAX_SOFT_SKILLS; break;
+            case EXTRACURRICULAR_ACTIVITIES:
+            case PLACEMENT_TRAINING: min = 0; max = 1; break;
+            default: throw new IllegalArgumentException("Unknown attribute: " + attribute);
+        }
+        if (Double.isNaN(value) || value < min || value > max) {
+            throw new IllegalArgumentException(String.format("%s must be between %s and %s, got %s",
+                    displayName(attribute), formatValue(min), formatValue(max), formatValue(value)));
+        }
+    }
 
     /** Returns the index (0..6) of a feature name, or throws if unknown. */
     public static int featureIndex(String featureName) {
@@ -143,7 +181,7 @@ public class StudentProfile implements Serializable {
 
     /**
      * Changes one attribute. The value can be a Number, a Boolean, or a String
-     * ("3.5", "Yes", "No", "true", "false").
+     * ("3.5", "Yes", "No", "true", "false"). A missing (null) value is rejected.
      * Counts are rounded to whole numbers; for Yes/No attributes any number &gt;= 0.5 means Yes.
      */
     public void setAttribute(String name, Object value) {
