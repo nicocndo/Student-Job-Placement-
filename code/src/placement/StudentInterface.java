@@ -5,7 +5,6 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
-import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -65,12 +64,6 @@ public class StudentInterface extends JFrame {
     private final DefaultTableModel changesTableModel = readOnlyTable(
             "What changed", "Your value", "What-If value", "Probability with only this change", "Effect");
 
-    // What-If tab, part 2: try predefined values of one attribute
-    private final JComboBox<String> attributeCombo = new JComboBox<>(displayNames());
-    private final JButton tryValuesButton = new JButton("Try Values");
-    private final JLabel tryValuesLabel = new JLabel("Submit your profile, pick an attribute, then click \"Try Values\".");
-    private final DefaultTableModel tryValuesTableModel = readOnlyTable("Value", "Predicted", "Probability", "Change vs. Your Profile");
-
     public StudentInterface() {
         super("Student Placement Prediction");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -90,7 +83,6 @@ public class StudentInterface extends JFrame {
 
         submitButton.setEnabled(false);
         runWhatIfButton.setEnabled(false);
-        tryValuesButton.setEnabled(false);
         pack();
         setLocationRelativeTo(null);
         trainModelInBackground();
@@ -116,8 +108,6 @@ public class StudentInterface extends JFrame {
         // The What-If starts from the submitted profile; the student then edits this copy
         whatIfForm.fill(profile);
         clearWhatIfResults("Change any values on the left, then click \"Run What-If\".");
-        tryValuesTableModel.setRowCount(0);
-        tryValuesLabel.setText("Pick an attribute and click \"Try Values\".");
     }
 
     public void displayPredictionResult(PredictionResult result) {
@@ -212,14 +202,7 @@ public class StudentInterface extends JFrame {
         return panel;
     }
 
-    private JTabbedPane buildWhatIfTab() {
-        JTabbedPane whatIfTabs = new JTabbedPane();
-        whatIfTabs.addTab("Edit My Profile", buildEditProfilePanel());
-        whatIfTabs.addTab("Try Values for One Attribute", buildTryValuesPanel());
-        return whatIfTabs;
-    }
-
-    private JPanel buildEditProfilePanel() {
+    private JPanel buildWhatIfTab() {
         runWhatIfButton.addActionListener(e -> runWhatIf());
         JButton resetButton = new JButton("Reset to My Profile");
         resetButton.addActionListener(e -> {
@@ -268,25 +251,6 @@ public class StudentInterface extends JFrame {
         return panel;
     }
 
-    private JPanel buildTryValuesPanel() {
-        tryValuesButton.addActionListener(e -> runTryValues());
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        controls.add(new JLabel("Attribute:"));
-        controls.add(attributeCombo);
-        controls.add(tryValuesButton);
-        JPanel top = new JPanel(new GridLayout(0, 1));
-        top.add(controls);
-        top.add(tryValuesLabel);
-
-        JPanel panel = new JPanel(new BorderLayout(5, 10));
-        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        panel.add(top, BorderLayout.NORTH);
-        panel.add(new JScrollPane(new JTable(tryValuesTableModel)), BorderLayout.CENTER);
-        panel.add(new JLabel("Each row changes only that one attribute on a copy of your profile; the model is not retrained."),
-                BorderLayout.SOUTH);
-        return panel;
-    }
-
     // ------------------------------------------------------------------ Actions
 
     /**
@@ -307,7 +271,6 @@ public class StudentInterface extends JFrame {
                     statusLabel.setText("Ready. Enter your profile and click \"Submit Profile\".");
                     submitButton.setEnabled(true);
                     runWhatIfButton.setEnabled(true);
-                    tryValuesButton.setEnabled(true);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException e) {
@@ -325,34 +288,6 @@ public class StudentInterface extends JFrame {
             return;
         }
         displaySimulationResult(controller.simulateWhatIf(currentProfile, whatIfForm.read("What-If")));
-    }
-
-    private void runTryValues() {
-        if (currentProfile == null) {
-            submitProfile(profileForm.read("GUI"));
-            if (currentProfile == null) {
-                return;
-            }
-        }
-        String attribute = StudentProfile.FEATURE_NAMES[attributeCombo.getSelectedIndex()];
-        tryValuesTableModel.setRowCount(0);
-        try {
-            SimulationResult result = controller.simulatePlacement(currentProfile, attribute);
-            tryValuesLabel.setText(String.format("Your %s is %s: %.0f%% placement probability.",
-                    StudentProfile.displayName(attribute),
-                    StudentProfile.formatAttributeValue(attribute, currentProfile.getFeature(attribute)),
-                    result.getOriginalProbability() * 100));
-            for (SimulationScenario s : result.getScenarios()) {
-                tryValuesTableModel.addRow(new Object[]{
-                        StudentProfile.formatAttributeValue(attribute, s.getSimulatedValue()),
-                        s.getPlacementProbability() >= 0.5 ? "Placed" : "Not Placed",
-                        String.format("%.0f%%", s.getPlacementProbability() * 100),
-                        String.format("%+.0f%%", s.getDifference() * 100)
-                });
-            }
-        } catch (IllegalStateException e) {
-            tryValuesLabel.setText(e.getMessage());
-        }
     }
 
     // ------------------------------------------------------------------ Helpers
@@ -387,14 +322,6 @@ public class StudentInterface extends JFrame {
                 return false;
             }
         };
-    }
-
-    private static String[] displayNames() {
-        String[] names = new String[StudentProfile.NUM_FEATURES];
-        for (int i = 0; i < names.length; i++) {
-            names[i] = StudentProfile.displayName(StudentProfile.FEATURE_NAMES[i]);
-        }
-        return names;
     }
 
     private void showError(String message) {

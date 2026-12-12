@@ -55,11 +55,6 @@ public class PlacementController {
         return recommendationService.generateRecommendations(profile);
     }
 
-    /** What-If: tries the predefined values of one attribute (the profile is not changed). */
-    public SimulationResult simulatePlacement(StudentProfile profile, String attribute) {
-        return simulationService.simulate(profile, attribute);
-    }
-
     /** What-If: compares the student's profile with an edited copy (neither is changed). */
     public SimulationResult simulateWhatIf(StudentProfile original, StudentProfile edited) {
         return simulationService.simulateWhatIf(original, edited);

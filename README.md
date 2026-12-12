@@ -52,13 +52,10 @@ precision, recall, F1, confusion matrix), but the scores are not shown in the ap
 2. Look at the tabs:
    - **Prediction**: Placed / Not Placed and the placement probability.
    - **Recommendations**: rule-based improvement tips.
-   - **What-If** has two sub-tabs. Neither changes your profile or retrains the model.
-     - **Edit My Profile**: your profile is copied into an editable form. Change any values and
-       click **Run What-If** to compare your probability with the edited one, plus the effect of
-       each change on its own. **Reset to My Profile** starts over.
-     - **Try Values for One Attribute**: pick an attribute and click **Try Values**. The app tries
-       each predefined value (`SimulationConfiguration`) except your current one and shows the
-       probability and the change for each.
+   - **What-If**: your profile is copied into an editable form. Change any values and click
+     **Run What-If** to compare your probability with the edited one, plus the effect of each
+     change on its own. **Reset to My Profile** starts over. Your own profile is not changed and
+     the model is not retrained.
 
 The dataset is part of the app: Maven copies `code/data` onto the classpath (see `<resources>`
 in `pom.xml`), so it loads no matter which folder the app runs from. If IntelliJ was opened
@@ -70,7 +67,7 @@ before this change, click **Reload All Maven Projects** in the Maven tool window
 - Or open the **Maven** tool window > Lifecycle > **test**.
 - Command line (if Maven is installed): `mvn test`
 
-The suite is exactly the unit tests UT-01 to UT-10 from the test plan, including their
+The suite is the unit tests UT-01 to UT-09 from the test plan, including their
 boundary cases. They use the plan's 10-record toy dataset (`tests/src/placement/TestData.java`,
 GPA = CGPA × 0.4) and hand-written fake models instead of a mocking library.
 
@@ -85,7 +82,6 @@ GPA = CGPA × 0.4) and hand-written fake models instead of a mocking library.
 | UT-07 | `PlacementPredictionServiceTest` | `PlacementPredictionService.predict()` |
 | UT-08 | `RecommendationRuleTest` | `RecommendationRule.evaluate()` |
 | UT-09 | `RecommendationServiceTest` | `RecommendationService.generateRecommendations()` |
-| UT-10 | `PlacementSimulationServiceTest` | `PlacementSimulationService.simulate()` |
 
 ## Main classes
 
@@ -95,7 +91,7 @@ are extra helper classes used inside `RandomForestModel`.
 | Class | Role |
 |---|---|
 | `StudentInterface` | Swing GUI (has `main`): `submitProfile`, `displayPredictionResult`, `displayRecommendation`, `displaySimulationResult` |
-| `PlacementController` | Connects the GUI to the services: `trainDefaultModel`, `predictPlacement`, `getRecommendation`, `simulatePlacement`, `simulateWhatIf` |
+| `PlacementController` | Connects the GUI to the services: `trainDefaultModel`, `predictPlacement`, `getRecommendation`, `simulateWhatIf` |
 | `DataRepository` | Loads the CSV, serves training data (`getTrainingDataset`, `get...TrainingData`) |
 | `DataPreprocessor` | `validateData`, `splitRecords` (80/20, stratified, seeded), `fit` / `transform` / `fitTransform` / `transformWithPipeline` (min-max scaling) |
 | `ModelTrainingService` | Validate → split → scale → train → evaluate |
@@ -105,7 +101,7 @@ are extra helper classes used inside `RandomForestModel`.
 | `ModelEvaluator` | Confusion matrix, accuracy, precision, recall, F1 |
 | `PlacementPredictionService` | Scales the input and predicts placement + probability |
 | `RecommendationService` / `RecommendationRule` | Rule-based recommendations (attribute, operator, threshold, recommendation) |
-| `PlacementSimulationService` | What-If: `simulate` (predefined values for one attribute, from `SimulationConfiguration`) and `simulateWhatIf` (your profile vs. an edited copy) |
+| `PlacementSimulationService` | What-If: `simulateWhatIf` compares your profile with an edited copy, using `createTemporaryProfile` and `calculateDifference` |
 | `ModelRepository` | Save / load a trained model and its `PreprocessingConfig` |
 | `Dataset`, `PreprocessingConfig`, `Scaler`, `Encoder` | Supporting types used in the diagram's signatures |
 | `ModelNotFoundException` | Thrown when a prediction is asked for before a model is trained or loaded |

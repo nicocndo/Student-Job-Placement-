@@ -4,20 +4,14 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Result of a What-If simulation: the original probability and one scenario per value tried.
- * For an edited profile it also holds the probability with all the edits together.
+ * Result of a What-If simulation: the original probability, the probability with all the
+ * edits together, and one scenario per changed attribute (that change on its own).
  */
 public class SimulationResult {
     private final double originalProbability;
     private final double modifiedProbability;
     private final List<SimulationScenario> scenarios;
 
-    /** Predefined-values simulation of one attribute. */
-    public SimulationResult(double originalProbability, List<SimulationScenario> scenarios) {
-        this(originalProbability, Double.NaN, scenarios);
-    }
-
-    /** Edited-profile simulation. */
     public SimulationResult(double originalProbability, double modifiedProbability, List<SimulationScenario> scenarios) {
         this.originalProbability = originalProbability;
         this.modifiedProbability = modifiedProbability;
@@ -28,7 +22,7 @@ public class SimulationResult {
         return originalProbability;
     }
 
-    /** Probability of the edited profile with ALL its changes (NaN for a predefined-values simulation). */
+    /** Probability of the edited profile with ALL its changes. */
     public double getModifiedProbability() {
         return modifiedProbability;
     }
