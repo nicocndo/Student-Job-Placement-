@@ -2,6 +2,9 @@ package placement;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -12,6 +15,10 @@ import java.util.Map;
 /** Loads student records from the Kaggle placement CSV file and serves them to the services. */
 public class DataRepository {
     private static final String ID_COLUMN = "StudentID";
+    /** The bundled Kaggle dataset, on the classpath (copied from code/data by the build). */
+    public static final String DEFAULT_RESOURCE = "/placementdata.csv";
+    /** Fallback when the classpath copy is missing (e.g. running without a build step). */
+    public static final String DEFAULT_FILE = "code/data/placementdata.csv";
     /** The Kaggle CSV stores the Indian 10-point CGPA in this column. */
     public static final String CGPA_COLUMN = "CGPA";
 
@@ -27,6 +34,27 @@ public class DataRepository {
             rawData = data;
             return data;
         }
+    }
+
+    /**
+     * Loads the dataset that ships with the app: first from the classpath, then from
+     * code/data/placementdata.csv relative to the working folder.
+     */
+    public Dataset loadDefaultDataset() throws IOException {
+        InputStream in = DataRepository.class.getResourceAsStream(DEFAULT_RESOURCE);
+        if (in != null) {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                Dataset data = parse(reader);
+                datasetPath = DEFAULT_RESOURCE;
+                rawData = data;
+                return data;
+            }
+        }
+        if (Files.exists(Path.of(DEFAULT_FILE))) {
+            return loadDataset(DEFAULT_FILE);
+        }
+        throw new IOException("Could not find the dataset (placementdata.csv). "
+                + "Make sure code/data is marked as a resources folder, or run the app from the project folder.");
     }
 
     /** Parses CSV text. Columns are found by header name, so column order does not matter. */

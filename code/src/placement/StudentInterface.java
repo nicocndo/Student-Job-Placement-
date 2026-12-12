@@ -5,8 +5,6 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
-import javax.swing.JComboBox;
-import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -17,7 +15,6 @@ import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
-import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -27,38 +24,26 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
-import java.io.File;
 import java.text.ParseException;
 import java.util.concurrent.ExecutionException;
 
 /**
  * Swing GUI. Run this class's main() to start the app.
- * Features: (1) train + predict, (2) recommendations, (3) What-If simulation.
+ * The model trains automatically at startup on the dataset bundled with the app.
+ * Features: (1) predict placement, (2) recommendations, (3) What-If: edit the profile and compare.
  */
 public class StudentInterface extends JFrame {
     private static final long serialVersionUID = 1L;
-    private static final String DEFAULT_DATA_PATH = "code/data/placementdata.csv";
-    private static final long SEED = 42L;
 
     private final PlacementController controller = new PlacementController();
     private StudentProfile currentProfile;
 
-    // Training
-    private final JTextField dataPathField = new JTextField(DEFAULT_DATA_PATH, 28);
-    private final JSpinner treesSpinner = new JSpinner(new SpinnerNumberModel(RandomForestModel.DEFAULT_NUM_TREES, 1, 500, 1));
-    private final JSpinner depthSpinner = new JSpinner(new SpinnerNumberModel(RandomForestModel.DEFAULT_MAX_DEPTH, 1, 30, 1));
-    private final JButton trainButton = new JButton("Train Model");
-    private final JLabel modelStatusLabel = new JLabel("No model yet. Click \"Train Model\" (or load a saved model).");
-    private final JTextArea trainingSummaryArea = new JTextArea(6, 60);
+    // Status
+    private final JLabel statusLabel = new JLabel("Getting ready: training the model...");
 
-    // Student profile inputs
-    private final JSpinner gpaSpinner = new JSpinner(new SpinnerNumberModel(3.0, 0.0, 4.0, 0.05));
-    private final JSpinner internshipsSpinner = new JSpinner(new SpinnerNumberModel(1, 0, 10, 1));
-    private final JSpinner projectsSpinner = new JSpinner(new SpinnerNumberModel(2, 0, 10, 1));
-    private final JSpinner workshopsSpinner = new JSpinner(new SpinnerNumberModel(1, 0, 10, 1));
-    private final JSpinner softSkillsSpinner = new JSpinner(new SpinnerNumberModel(4.0, 0.0, 5.0, 0.1));
-    private final JCheckBox extracurricularCheckBox = new JCheckBox("Yes");
-    private final JCheckBox interviewPrepCheckBox = new JCheckBox("Yes");
+    // Student's profile
+    private final ProfileForm profileForm = new ProfileForm();
+    private final JButton submitButton = new JButton("Submit Profile");
 
     // Prediction tab
     private final JLabel predictionLabel = new JLabel("-");
@@ -67,11 +52,16 @@ public class StudentInterface extends JFrame {
     // Recommendation tab
     private final JTextArea recommendationsArea = new JTextArea(12, 50);
 
-    // Simulation tab
-    private final JComboBox<String> attributeCombo = new JComboBox<>(displayNames());
-    private final JLabel baselineLabel = new JLabel(" ");
-    private final DefaultTableModel simulationTableModel = new DefaultTableModel(
-            new Object[]{"Value", "Placement Probability", "Change vs. Current"}, 0) {
+    // What-If tab
+    private final ProfileForm whatIfForm = new ProfileForm();
+    private final JButton runWhatIfButton = new JButton("Run What-If");
+    private final JLabel originalLabel = new JLabel("-");
+    private final JLabel whatIfLabel = new JLabel("-");
+    private final JLabel changeLabel = new JLabel(" ");
+    private final JProgressBar originalBar = new JProgressBar(0, 100);
+    private final JProgressBar whatIfBar = new JProgressBar(0, 100);
+    private final DefaultTableModel changesTableModel = new DefaultTableModel(
+            new Object[]{"What changed", "Your value", "What-If value", "Probability with only this change", "Effect"}, 0) {
         private static final long serialVersionUID = 1L;
 
         @Override
@@ -85,32 +75,39 @@ public class StudentInterface extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout(10, 10));
 
-        add(buildTrainingPanel(), BorderLayout.NORTH);
+        JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        statusRow.setBorder(BorderFactory.createEmptyBorder(6, 8, 0, 8));
+        statusRow.add(statusLabel);
+        add(statusRow, BorderLayout.NORTH);
         add(buildProfilePanel(), BorderLayout.WEST);
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("1. Prediction", buildPredictionTab());
         tabs.addTab("2. Recommendations", buildRecommendationTab());
-        tabs.addTab("3. What-If Simulation", buildSimulationTab());
+        tabs.addTab("3. What-If", buildWhatIfTab());
         add(tabs, BorderLayout.CENTER);
 
+        submitButton.setEnabled(false);
+        runWhatIfButton.setEnabled(false);
         pack();
         setLocationRelativeTo(null);
+        trainModelInBackground();
     }
 
     // ------------------------------------------------------------------ Methods from the class diagram
 
-    /** Runs prediction, recommendations and the What-If simulation for this profile. */
+    /** Runs recommendations and prediction for this profile, and starts the What-If from it. */
     public void submitProfile(StudentProfile profile) {
         currentProfile = profile;
         displayRecommendation(controller.getRecommendation(profile));
         if (controller.isModelReady()) {
             displayPredictionResult(controller.predictPlacement(profile));
-            runSimulation();
         } else {
-            predictionLabel.setText("Train or load a model first");
-            baselineLabel.setText("Train or load a model first.");
+            predictionLabel.setText("The model is still training...");
         }
+        // The What-If starts from the submitted profile; the student then edits this copy
+        whatIfForm.fill(profile);
+        clearWhatIfResults("Change any values on the left, then click \"Run What-If\".");
     }
 
     public void displayPredictionResult(PredictionResult result) {
@@ -130,20 +127,26 @@ public class StudentInterface extends JFrame {
             for (String recommendation : result.getRecommendations()) {
                 text.append(i++).append(". ").append(recommendation).append("\n\n");
             }
-            text.append("Tip: use the What-If Simulation tab to see how each change affects the probability.");
+            text.append("Tip: try these changes in the What-If tab to see how much each one helps.");
         }
         recommendationsArea.setText(text.toString());
     }
 
+    /** Shows the original vs. What-If probability and the effect of each single change. */
     public void displaySimulationResult(SimulationResult result) {
-        String attribute = selectedAttribute();
-        baselineLabel.setText(String.format("Current %s = %s, current probability = %.0f%%",
-                StudentProfile.displayName(attribute),
-                StudentProfile.formatAttributeValue(attribute, currentProfile.getFeature(attribute)),
-                result.getOriginalProbability() * 100));
-        simulationTableModel.setRowCount(0);
+        showProbability(originalLabel, originalBar, result.getOriginalProbability());
+        showProbability(whatIfLabel, whatIfBar, result.getModifiedProbability());
+        changesTableModel.setRowCount(0);
+        if (result.getScenario().isEmpty()) {
+            changeLabel.setText("No values were changed. Edit the What-If profile first.");
+            return;
+        }
+        changeLabel.setText(String.format("Change: %+.0f percentage points", result.getTotalDifference() * 100));
         for (SimulationScenario s : result.getScenario()) {
-            simulationTableModel.addRow(new Object[]{
+            String attribute = s.getAttribute();
+            changesTableModel.addRow(new Object[]{
+                    StudentProfile.displayName(attribute),
+                    StudentProfile.formatAttributeValue(attribute, currentProfile.getFeature(attribute)),
                     StudentProfile.formatAttributeValue(attribute, s.getSimulatedValue()),
                     String.format("%.0f%%", s.getPlacementProbability() * 100),
                     String.format("%+.0f%%", s.getDifference() * 100)
@@ -153,70 +156,17 @@ public class StudentInterface extends JFrame {
 
     // ------------------------------------------------------------------ Layout
 
-    private JPanel buildTrainingPanel() {
-        JPanel panel = new JPanel();
-        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        panel.setBorder(BorderFactory.createTitledBorder("Random Forest Model"));
-
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton browseButton = new JButton("Browse...");
-        JButton saveButton = new JButton("Save Model");
-        JButton loadButton = new JButton("Load Model");
-        row.add(new JLabel("Dataset CSV:"));
-        row.add(dataPathField);
-        row.add(browseButton);
-        row.add(new JLabel("Trees:"));
-        row.add(treesSpinner);
-        row.add(new JLabel("Max depth:"));
-        row.add(depthSpinner);
-        row.add(trainButton);
-        row.add(saveButton);
-        row.add(loadButton);
-        panel.add(row);
-
-        JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        statusRow.add(modelStatusLabel);
-        panel.add(statusRow);
-
-        trainingSummaryArea.setEditable(false);
-        trainingSummaryArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        panel.add(new JScrollPane(trainingSummaryArea));
-
-        browseButton.addActionListener(e -> browseForDataset());
-        trainButton.addActionListener(e -> trainModel());
-        saveButton.addActionListener(e -> saveModel());
-        loadButton.addActionListener(e -> loadModel());
-        return panel;
-    }
-
     private JPanel buildProfilePanel() {
-        JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-        form.add(new JLabel("GPA (0-4.0):"));
-        form.add(gpaSpinner);
-        form.add(new JLabel("Internships:"));
-        form.add(internshipsSpinner);
-        form.add(new JLabel("Projects:"));
-        form.add(projectsSpinner);
-        form.add(new JLabel("Workshops / Certifications:"));
-        form.add(workshopsSpinner);
-        form.add(new JLabel("Soft Skills Rating (0-5):"));
-        form.add(softSkillsSpinner);
-        form.add(new JLabel("Extracurricular Activities?"));
-        form.add(extracurricularCheckBox);
-        form.add(new JLabel("Interview Prep?"));
-        form.add(interviewPrepCheckBox);
-
-        JButton submitButton = new JButton("Submit Profile");
-        submitButton.addActionListener(e -> submitProfile(readProfile()));
+        submitButton.addActionListener(e -> submitProfile(profileForm.read("GUI")));
         JPanel buttonRow = new JPanel(new FlowLayout(FlowLayout.CENTER));
         buttonRow.add(submitButton);
 
         JPanel content = new JPanel(new BorderLayout(5, 10));
-        content.add(form, BorderLayout.NORTH);
+        content.add(profileForm.panel(), BorderLayout.NORTH);
         content.add(buttonRow, BorderLayout.CENTER);
 
         JPanel wrapper = new JPanel(new BorderLayout());
-        wrapper.setBorder(BorderFactory.createTitledBorder("Student Profile"));
+        wrapper.setBorder(BorderFactory.createTitledBorder("Your Profile"));
         wrapper.add(content, BorderLayout.NORTH);
         return wrapper;
     }
@@ -230,7 +180,7 @@ public class StudentInterface extends JFrame {
         probabilityBar.setStringPainted(true);
         probabilityBar.setString("Placement probability");
 
-        panel.add(new JLabel("Enter a profile on the left and click \"Submit Profile\"."));
+        panel.add(new JLabel("Enter your profile on the left and click \"Submit Profile\"."));
         panel.add(Box.createVerticalStrut(15));
         panel.add(new JLabel("Prediction:"));
         panel.add(predictionLabel);
@@ -247,158 +197,122 @@ public class StudentInterface extends JFrame {
         recommendationsArea.setEditable(false);
         recommendationsArea.setLineWrap(true);
         recommendationsArea.setWrapStyleWord(true);
-        recommendationsArea.setText("Enter a profile on the left and click \"Submit Profile\".");
+        recommendationsArea.setText("Enter your profile on the left and click \"Submit Profile\".");
         panel.add(new JScrollPane(recommendationsArea), BorderLayout.CENTER);
         return panel;
     }
 
-    private JPanel buildSimulationTab() {
-        JPanel panel = new JPanel(new BorderLayout(5, 5));
-        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-
-        JButton simulateButton = new JButton("Run Simulation");
-        simulateButton.addActionListener(e -> {
-            currentProfile = readProfile();
-            if (requireModel()) {
-                runSimulation();
+    private JPanel buildWhatIfTab() {
+        // Left: an editable copy of the profile
+        runWhatIfButton.addActionListener(e -> runWhatIf());
+        JButton resetButton = new JButton("Reset to My Profile");
+        resetButton.addActionListener(e -> {
+            if (currentProfile != null) {
+                whatIfForm.fill(currentProfile);
+                clearWhatIfResults("Reset. Change any values, then click \"Run What-If\".");
             }
         });
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        buttons.add(resetButton);
+        buttons.add(runWhatIfButton);
+        JPanel formContent = new JPanel(new BorderLayout(5, 10));
+        formContent.add(whatIfForm.panel(), BorderLayout.NORTH);
+        formContent.add(buttons, BorderLayout.CENTER);
+        JPanel left = new JPanel(new BorderLayout());
+        left.setBorder(BorderFactory.createTitledBorder("What-If Profile (edit me)"));
+        left.add(formContent, BorderLayout.NORTH);
 
-        JPanel top = new JPanel();
-        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        controls.add(new JLabel("Attribute to change:"));
-        controls.add(attributeCombo);
-        controls.add(simulateButton);
-        top.add(controls);
-        JPanel info = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        info.add(baselineLabel);
-        top.add(info);
+        // Right: comparison and the effect of each change
+        originalBar.setStringPainted(true);
+        whatIfBar.setStringPainted(true);
+        Font big = originalLabel.getFont().deriveFont(Font.BOLD, 16f);
+        originalLabel.setFont(big);
+        whatIfLabel.setFont(big);
+        changeLabel.setFont(big);
+        JPanel compare = new JPanel(new GridLayout(0, 1, 4, 4));
+        compare.add(new JLabel("Your profile:"));
+        compare.add(originalLabel);
+        compare.add(originalBar);
+        compare.add(new JLabel("What-If profile:"));
+        compare.add(whatIfLabel);
+        compare.add(whatIfBar);
+        compare.add(changeLabel);
 
-        panel.add(top, BorderLayout.NORTH);
-        panel.add(new JScrollPane(new JTable(simulationTableModel)), BorderLayout.CENTER);
-        panel.add(new JLabel("The original profile is not changed and the model is not retrained."),
-                BorderLayout.SOUTH);
+        JPanel right = new JPanel(new BorderLayout(5, 10));
+        right.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 4));
+        right.add(compare, BorderLayout.NORTH);
+        right.add(new JScrollPane(new JTable(changesTableModel)), BorderLayout.CENTER);
+        right.add(new JLabel("<html>Changes can work together, so the total can be bigger than the single effects added up.<br>"
+                + "Your own profile is not changed and the model is not retrained.</html>"), BorderLayout.SOUTH);
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        panel.add(left, BorderLayout.WEST);
+        panel.add(right, BorderLayout.CENTER);
+        clearWhatIfResults("Submit your profile first; it will be copied here for you to edit.");
         return panel;
     }
 
     // ------------------------------------------------------------------ Actions
 
-    private void runSimulation() {
-        displaySimulationResult(controller.simulatePlacement(currentProfile, selectedAttribute()));
-    }
-
-    /** The internal attribute name for the dropdown choice (the dropdown shows display names). */
-    private String selectedAttribute() {
-        return StudentProfile.FEATURE_NAMES[attributeCombo.getSelectedIndex()];
-    }
-
-    private static String[] displayNames() {
-        String[] names = new String[StudentProfile.NUM_FEATURES];
-        for (int i = 0; i < names.length; i++) {
-            names[i] = StudentProfile.displayName(StudentProfile.FEATURE_NAMES[i]);
-        }
-        return names;
-    }
-
-    private void browseForDataset() {
-        JFileChooser chooser = new JFileChooser(new File("."));
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            dataPathField.setText(chooser.getSelectedFile().getPath());
-        }
-    }
-
-    private void trainModel() {
-        String path = dataPathField.getText().trim();
-        int numTrees = (Integer) treesSpinner.getValue();
-        int maxDepth = (Integer) depthSpinner.getValue();
-
-        trainButton.setEnabled(false);
-        modelStatusLabel.setText("Training... please wait.");
-
-        // Train in the background so the window does not freeze
+    /**
+     * Trains on the bundled dataset in the background so the window opens right away.
+     * The model is still evaluated (ModelEvaluator); the scores are just not shown to the user.
+     */
+    private void trainModelInBackground() {
         new SwingWorker<TrainingResult, Void>() {
             @Override
             protected TrainingResult doInBackground() throws Exception {
-                Dataset dataset = controller.loadDataset(path);
-                return controller.trainModel(dataset, numTrees, maxDepth, SEED);
+                return controller.trainDefaultModel();
             }
 
             @Override
             protected void done() {
-                trainButton.setEnabled(true);
                 try {
-                    TrainingResult result = get();
-                    modelStatusLabel.setText(String.format("Model trained (%d trees). Test accuracy: %.1f%%",
-                            numTrees, result.getAccuracy() * 100));
-                    trainingSummaryArea.setText(result.getSummary());
+                    get(); // throws if training failed
+                    statusLabel.setText("Ready. Enter your profile and click \"Submit Profile\".");
+                    submitButton.setEnabled(true);
+                    runWhatIfButton.setEnabled(true);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException e) {
-                    modelStatusLabel.setText("Training failed.");
-                    showError("Training failed: " + e.getCause().getMessage());
+                    statusLabel.setText("Could not train the model.");
+                    showError("Could not train the model: " + e.getCause().getMessage());
                 }
             }
         }.execute();
     }
 
-    private void saveModel() {
-        if (!requireModel()) {
+    private void runWhatIf() {
+        if (currentProfile == null) {
+            // Nothing submitted yet: use the profile on the left as the starting point
+            submitProfile(profileForm.read("GUI"));
             return;
         }
-        JFileChooser chooser = new JFileChooser(new File("."));
-        chooser.setSelectedFile(new File(ModelRepository.DEFAULT_MODEL_PATH));
-        if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
-            try {
-                controller.saveModel(chooser.getSelectedFile().getPath());
-                modelStatusLabel.setText("Model saved to " + chooser.getSelectedFile().getName());
-            } catch (Exception e) {
-                showError("Could not save model: " + e.getMessage());
-            }
-        }
-    }
-
-    private void loadModel() {
-        JFileChooser chooser = new JFileChooser(new File("."));
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            try {
-                controller.loadModel(chooser.getSelectedFile().getPath());
-                modelStatusLabel.setText("Model loaded from " + chooser.getSelectedFile().getName());
-                trainingSummaryArea.setText("(Loaded model - evaluation metrics are shown only after training.)");
-            } catch (Exception e) {
-                showError("Could not load model: " + e.getMessage());
-            }
-        }
+        displaySimulationResult(controller.simulateWhatIf(currentProfile, whatIfForm.read("What-If")));
     }
 
     // ------------------------------------------------------------------ Helpers
 
-    private StudentProfile readProfile() {
-        JSpinner[] spinners = {gpaSpinner, internshipsSpinner, projectsSpinner, workshopsSpinner, softSkillsSpinner};
-        for (JSpinner spinner : spinners) {
-            try {
-                spinner.commitEdit(); // use typed text even if the field still has focus
-            } catch (ParseException ignored) {
-                // invalid text: the spinner keeps its last valid value
-            }
+    private void clearWhatIfResults(String message) {
+        originalLabel.setText(currentProfile == null ? "-" : " ");
+        whatIfLabel.setText("-");
+        originalBar.setValue(0);
+        originalBar.setString(" ");
+        whatIfBar.setValue(0);
+        whatIfBar.setString(" ");
+        changeLabel.setText(message);
+        changesTableModel.setRowCount(0);
+        if (currentProfile != null && controller.isModelReady()) {
+            showProbability(originalLabel, originalBar, controller.predictPlacement(currentProfile).getProbability());
         }
-        return new StudentProfile("GUI",
-                ((Number) gpaSpinner.getValue()).doubleValue(),
-                ((Number) internshipsSpinner.getValue()).intValue(),
-                ((Number) projectsSpinner.getValue()).intValue(),
-                ((Number) workshopsSpinner.getValue()).intValue(),
-                ((Number) softSkillsSpinner.getValue()).doubleValue(),
-                extracurricularCheckBox.isSelected(),
-                interviewPrepCheckBox.isSelected(),
-                false);
     }
 
-    private boolean requireModel() {
-        if (!controller.isModelReady()) {
-            showError("Please train or load a model first.");
-            return false;
-        }
-        return true;
+    private static void showProbability(JLabel label, JProgressBar bar, double probability) {
+        int percent = (int) Math.round(probability * 100);
+        label.setText(String.format("%d%% - %s", percent, probability > 0.5 ? "Placed" : "Not Placed"));
+        bar.setValue(percent);
+        bar.setString(percent + "%");
     }
 
     private void showError(String message) {
@@ -412,5 +326,67 @@ public class StudentInterface extends JFrame {
             // fall back to the default look and feel
         }
         SwingUtilities.invokeLater(() -> new StudentInterface().setVisible(true));
+    }
+
+    // ------------------------------------------------------------------ Profile form
+
+    /** The 7 profile inputs. Used twice: for the student's profile and for the What-If copy. */
+    private static class ProfileForm {
+        private final JSpinner gpaSpinner = new JSpinner(new SpinnerNumberModel(3.0, 0.0, 4.0, 0.05));
+        private final JSpinner internshipsSpinner = new JSpinner(new SpinnerNumberModel(1, 0, 10, 1));
+        private final JSpinner projectsSpinner = new JSpinner(new SpinnerNumberModel(2, 0, 10, 1));
+        private final JSpinner workshopsSpinner = new JSpinner(new SpinnerNumberModel(1, 0, 10, 1));
+        private final JSpinner softSkillsSpinner = new JSpinner(new SpinnerNumberModel(4.0, 0.0, 5.0, 0.1));
+        private final JCheckBox extracurricularCheckBox = new JCheckBox("Yes");
+        private final JCheckBox interviewPrepCheckBox = new JCheckBox("Yes");
+
+        JPanel panel() {
+            JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
+            form.add(new JLabel("GPA (0-4.0):"));
+            form.add(gpaSpinner);
+            form.add(new JLabel("Internships:"));
+            form.add(internshipsSpinner);
+            form.add(new JLabel("Projects:"));
+            form.add(projectsSpinner);
+            form.add(new JLabel("Workshops / Certifications:"));
+            form.add(workshopsSpinner);
+            form.add(new JLabel("Soft Skills Rating (0-5):"));
+            form.add(softSkillsSpinner);
+            form.add(new JLabel("Extracurricular Activities?"));
+            form.add(extracurricularCheckBox);
+            form.add(new JLabel("Interview Prep?"));
+            form.add(interviewPrepCheckBox);
+            return form;
+        }
+
+        StudentProfile read(String id) {
+            JSpinner[] spinners = {gpaSpinner, internshipsSpinner, projectsSpinner, workshopsSpinner, softSkillsSpinner};
+            for (JSpinner spinner : spinners) {
+                try {
+                    spinner.commitEdit(); // use typed text even if the field still has focus
+                } catch (ParseException ignored) {
+                    // invalid text: the spinner keeps its last valid value
+                }
+            }
+            return new StudentProfile(id,
+                    ((Number) gpaSpinner.getValue()).doubleValue(),
+                    ((Number) internshipsSpinner.getValue()).intValue(),
+                    ((Number) projectsSpinner.getValue()).intValue(),
+                    ((Number) workshopsSpinner.getValue()).intValue(),
+                    ((Number) softSkillsSpinner.getValue()).doubleValue(),
+                    extracurricularCheckBox.isSelected(),
+                    interviewPrepCheckBox.isSelected(),
+                    false);
+        }
+
+        void fill(StudentProfile p) {
+            gpaSpinner.setValue(p.getGpa());
+            internshipsSpinner.setValue(p.getInternships());
+            projectsSpinner.setValue(p.getProjects());
+            workshopsSpinner.setValue(p.getWorkshops());
+            softSkillsSpinner.setValue(p.getSoftSkillsRating());
+            extracurricularCheckBox.setSelected(p.hasExtracurricularActivities());
+            interviewPrepCheckBox.setSelected(p.hasPlacementTraining());
+        }
     }
 }

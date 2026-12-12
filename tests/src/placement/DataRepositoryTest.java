@@ -53,6 +53,14 @@ class DataRepositoryTest {
     }
 
     @Test
+    void loadDefaultDatasetFindsTheBundledCsv() throws IOException {
+        Dataset data = repository.loadDefaultDataset();
+
+        assertEquals(10000, data.size());
+        assertEquals(10000, repository.getPlacementPredictionTrainingData().size());
+    }
+
+    @Test
     void malformedRowsAreSkipped() throws IOException {
         Path csv = tempDir.resolve("bad.csv");
         Files.writeString(csv, TestData.toyCsv() + "X,abc,1,1,1,70,4,Yes,Yes,70,70,Placed\n"

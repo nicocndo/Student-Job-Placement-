@@ -21,6 +21,16 @@ public class PlacementController {
         return trainingService.getDataRepository().loadDataset(csvPath);
     }
 
+    /**
+     * Loads the dataset bundled with the app and trains with the default settings
+     * (50 trees, depth 8, seed 42). The GUI calls this once at startup.
+     */
+    public TrainingResult trainDefaultModel() throws IOException {
+        Dataset dataset = trainingService.getDataRepository().loadDefaultDataset();
+        return trainModel(dataset, RandomForestModel.DEFAULT_NUM_TREES, RandomForestModel.DEFAULT_MAX_DEPTH,
+                ModelTrainingService.DEFAULT_SEED);
+    }
+
     /** Trains with the default settings (50 trees, depth 8, seed 42). */
     public TrainingResult trainModel(Dataset dataset) {
         TrainingResult result = trainingService.trainModel(dataset);
@@ -45,9 +55,9 @@ public class PlacementController {
         return recommendationService.generateRecommendation(profile);
     }
 
-    public SimulationResult simulatePlacement(StudentProfile profile, String attribute) {
-        simulationService.setStudentProfile(profile);
-        return simulationService.simulate(attribute);
+    /** What-If: compares the student's profile with an edited copy (neither is changed). */
+    public SimulationResult simulateWhatIf(StudentProfile original, StudentProfile edited) {
+        return simulationService.simulateWhatIf(original, edited);
     }
 
     public void saveModel(String path) throws IOException {

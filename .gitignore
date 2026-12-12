@@ -5,3 +5,4 @@ out/
 *.class
 *.model
 .DS_Store
+.vscode/

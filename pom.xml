@@ -26,6 +26,12 @@
         <!-- Professor's folder rules: app code in code/, tests in tests/ -->
         <sourceDirectory>code/src</sourceDirectory>
         <testSourceDirectory>tests/src</testSourceDirectory>
+        <!-- The dataset is bundled with the app, so it loads no matter which folder the app runs from -->
+        <resources>
+            <resource>
+                <directory>code/data</directory>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

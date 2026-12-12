@@ -63,17 +63,26 @@ class PlacementControllerTest {
     }
 
     @Test
-    void simulatePlacementReturnsScenariosAndKeepsProfile() {
+    void simulateWhatIfUsesTrainedModelAndKeepsProfiles() {
         controller.trainModel(TestData.toyDataset(), 15, 5, TestData.SEED);
-        StudentProfile profile = TestData.weakStudent();
+        StudentProfile weak = TestData.weakStudent();
+        StudentProfile improved = weak.copy();
+        improved.setAttribute(StudentProfile.GPA, 3.52); // a GPA the toy model sees as "placed"
 
-        SimulationResult result = controller.simulatePlacement(profile, StudentProfile.GPA);
+        SimulationResult result = controller.simulateWhatIf(weak, improved);
 
-        assertEquals(7, result.getScenario().size()); // 2.6 .. 3.8
-        assertEquals(2.64, profile.getGpa(), DELTA);
-        // Default GPA values go up to 3.8, which the toy model sees as "placed"
-        SimulationScenario last = result.getScenario().get(6);
-        assertTrue(last.getPlacementProbability() > result.getOriginalProbability());
+        assertTrue(result.getModifiedProbability() > result.getOriginalProbability());
+        assertEquals(1, result.getScenario().size());
+        assertEquals(2.64, weak.getGpa(), DELTA);
+    }
+
+    @Test
+    void trainDefaultModelUsesTheBundledDataset() throws IOException {
+        TrainingResult result = controller.trainDefaultModel();
+
+        assertTrue(controller.isModelReady());
+        assertEquals(10000, result.getTrainingSize() + result.getTestSize());
+        assertTrue(result.getAccuracy() > 0.7, "accuracy was " + result.getAccuracy());
     }
 
     @Test

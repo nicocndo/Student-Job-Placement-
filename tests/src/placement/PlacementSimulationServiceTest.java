@@ -4,145 +4,96 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PlacementSimulationServiceTest {
     private static final double DELTA = 1e-9;
-    private PlacementPredictionService predictionService;
     private PlacementSimulationService service;
-    private StudentProfile profile;
+    private StudentProfile original;
 
     @BeforeEach
     void setUp() {
         // Fake model: probability = GPA / 4, so results are easy to check
-        predictionService = new PlacementPredictionService(new TestData.GpaModel(true));
-        service = new PlacementSimulationService(predictionService);
-        profile = new StudentProfile(2.8, 1, 2, 4.0);
-        service.setStudentProfile(profile);
+        service = new PlacementSimulationService(new PlacementPredictionService(new TestData.GpaModel(true)));
+        original = new StudentProfile("me", 2.8, 1, 2, 0, 4.0, false, false, false);
     }
 
     @Test
-    void simulateCreatesOneScenarioPerValue() {
-        PlacementSimulationService custom = new PlacementSimulationService(predictionService,
-                new SimulationConfiguration(Map.of(StudentProfile.GPA, List.<Object>of(2.4, 3.2, 3.6))));
-        custom.setStudentProfile(profile);
+    void comparesOriginalAndEditedProfile() {
+        StudentProfile edited = original.copy();
+        edited.setAttribute(StudentProfile.GPA, 3.2);
+        edited.setAttribute(StudentProfile.INTERNSHIPS, 2);
 
-        SimulationResult result = custom.simulate(StudentProfile.GPA);
+        SimulationResult result = service.simulateWhatIf(original, edited);
 
         assertEquals(0.7, result.getOriginalProbability(), DELTA);
-        List<SimulationScenario> scenarios = result.getScenario();
-        assertEquals(3, scenarios.size());
-        assertEquals(3.2, scenarios.get(1).getSimulatedValue());
-        assertEquals(0.8, scenarios.get(1).getPlacementProbability(), DELTA);
-        assertEquals(0.1, scenarios.get(1).getDifference(), DELTA);
-        assertEquals(-0.1, scenarios.get(0).getDifference(), DELTA);
-        assertSame(result, custom.getSimulationResult());
+        assertEquals(0.8, result.getModifiedProbability(), DELTA);
+        assertEquals(0.1, result.getTotalDifference(), DELTA);
     }
 
     @Test
-    void simulateUsesDefaultValues() {
-        SimulationResult result = service.simulate(StudentProfile.GPA);
-        assertEquals(7, result.getScenario().size()); // 2.6, 2.8, 3.0, 3.2, 3.4, 3.6, 3.8
+    void listsTheEffectOfEachChangeAlone() {
+        StudentProfile edited = original.copy();
+        edited.setAttribute(StudentProfile.GPA, 3.2);
+        edited.setAttribute(StudentProfile.PLACEMENT_TRAINING, true);
+
+        List<SimulationScenario> changes = service.simulateWhatIf(original, edited).getScenario();
+
+        assertEquals(2, changes.size()); // only the two changed attributes
+        assertEquals(StudentProfile.GPA, changes.get(0).getAttribute());
+        assertEquals(3.2, (Double) changes.get(0).getSimulatedValue(), DELTA);
+        assertEquals(0.8, changes.get(0).getPlacementProbability(), DELTA);
+        assertEquals(0.1, changes.get(0).getDifference(), DELTA);
+        assertEquals(StudentProfile.PLACEMENT_TRAINING, changes.get(1).getAttribute());
+        assertEquals(1.0, (Double) changes.get(1).getSimulatedValue(), DELTA); // Yes = 1
+        assertEquals(0.0, changes.get(1).getDifference(), DELTA); // GpaModel ignores interview prep
     }
 
     @Test
-    void originalProfileIsNotChanged() {
-        service.simulate(StudentProfile.GPA);
-        service.simulate(StudentProfile.INTERNSHIPS);
+    void doesNotChangeEitherProfile() {
+        StudentProfile edited = original.copy();
+        edited.setAttribute(StudentProfile.GPA, 3.6);
 
-        assertEquals(2.8, profile.getGpa(), DELTA);
-        assertEquals(1, profile.getInternships());
+        service.simulateWhatIf(original, edited);
+
+        assertEquals(2.8, original.getGpa(), DELTA);
+        assertEquals(3.6, edited.getGpa(), DELTA);
     }
 
     @Test
-    void attributeThatModelIgnoresGivesZeroDifference() {
-        for (SimulationScenario s : service.simulate(StudentProfile.PROJECTS).getScenario()) {
-            assertEquals(0.0, s.getDifference(), DELTA);
-        }
+    void noEditsMeansNoChanges() {
+        SimulationResult result = service.simulateWhatIf(original, original.copy());
+
+        assertTrue(result.getScenario().isEmpty());
+        assertEquals(0.0, result.getTotalDifference(), DELTA);
     }
 
     @Test
     void worksWithTrainedRandomForestWithoutRetraining() {
         RandomForestModel model = new RandomForestModel(15, 5, 2, TestData.SEED);
         model.train(TestData.toyDataset());
-        PlacementSimulationService rfService = new PlacementSimulationService(
-                new PlacementPredictionService(model),
-                new SimulationConfiguration(Map.of(StudentProfile.GPA, List.<Object>of(2.64, 3.52))));
-        rfService.setStudentProfile(TestData.weakStudent());
-        double before = model.predictProbability(TestData.weakStudent().toFeatureArray());
-
-        List<SimulationScenario> scenarios = rfService.simulate(StudentProfile.GPA).getScenario();
-
-        // Raising GPA to a "placed" level should raise the probability
-        assertTrue(scenarios.get(1).getPlacementProbability() > scenarios.get(0).getPlacementProbability());
-        assertEquals(before, model.predictProbability(TestData.weakStudent().toFeatureArray()), DELTA);
-    }
-
-    @Test
-    void simulateMultipleReturnsAverageChange() {
-        List<StudentProfile> students = List.of(
-                new StudentProfile(2.8, 1, 2, 4.0),
-                new StudentProfile(2.4, 0, 1, 3.5));
-
-        // GPA +0.2 and +1 internship; GpaModel only looks at GPA -> +0.2 / 4 = +0.05 for everyone
-        double change = service.simulateMultiple(new double[]{0.2, 1, 0, 0, 0, 0, 0}, students);
-
-        assertEquals(0.05, change, DELTA);
-        assertEquals(2.8, students.get(0).getGpa(), DELTA); // not modified
-    }
-
-    @Test
-    void simulateMultipleRejectsBadInput() {
-        assertThrows(IllegalArgumentException.class,
-                () -> service.simulateMultiple(new double[]{0.5}, List.of(profile)));
-        assertThrows(IllegalArgumentException.class,
-                () -> service.simulateMultiple(new double[7], List.of()));
-    }
-
-    @Test
-    void simulatesYesNoAttributeWithoutChangingProfile() {
-        RandomForestModel model = new RandomForestModel(15, 5, 2, TestData.SEED);
-        model.train(TestData.toyDataset());
         PlacementSimulationService rfService = new PlacementSimulationService(new PlacementPredictionService(model));
-        StudentProfile student = TestData.weakStudent();
-        rfService.setStudentProfile(student);
+        StudentProfile weak = TestData.weakStudent();
+        StudentProfile improved = weak.copy();
+        improved.setAttribute(StudentProfile.GPA, 3.52); // a GPA the toy model sees as "placed"
+        double before = model.predictProbability(weak.toFeatureArray());
 
-        List<SimulationScenario> scenarios = rfService.simulate(StudentProfile.PLACEMENT_TRAINING).getScenario();
+        SimulationResult result = rfService.simulateWhatIf(weak, improved);
 
-        assertEquals(2, scenarios.size());
-        assertEquals(false, scenarios.get(0).getSimulatedValue());
-        assertEquals(true, scenarios.get(1).getSimulatedValue());
-        assertFalse(student.hasPlacementTraining());
+        assertTrue(result.getModifiedProbability() > result.getOriginalProbability());
+        assertEquals(before, model.predictProbability(weak.toFeatureArray()), DELTA); // model unchanged
     }
 
     @Test
-    void configurationGetValueHasValuesForEveryAttribute() {
-        SimulationConfiguration config = new SimulationConfiguration();
-        for (String attribute : StudentProfile.FEATURE_NAMES) {
-            assertFalse(config.getValue(attribute).isEmpty());
-        }
-        assertEquals(List.of(0, 1, 2), config.getValue(StudentProfile.INTERNSHIPS));
-        assertEquals(List.of(0, 1, 2, 3), config.getValue(StudentProfile.WORKSHOPS));
-        assertEquals(List.of(false, true), config.getValue(StudentProfile.EXTRACURRICULAR_ACTIVITIES));
+    void rejectsMissingProfiles() {
+        assertThrows(IllegalArgumentException.class, () -> service.simulateWhatIf(original, null));
+        assertThrows(IllegalArgumentException.class, () -> service.simulateWhatIf(null, original));
     }
 
     @Test
-    void invalidConfigurationThrows() {
-        SimulationConfiguration config = new SimulationConfiguration();
-        assertThrows(IllegalArgumentException.class, () -> config.getValue("Height"));
-        assertThrows(IllegalArgumentException.class,
-                () -> new SimulationConfiguration(Map.of(StudentProfile.GPA, List.of())));
-    }
-
-    @Test
-    void simulateWithoutProfileOrModelThrows() {
-        PlacementSimulationService noProfile = new PlacementSimulationService(predictionService);
-        assertThrows(IllegalStateException.class, () -> noProfile.simulate(StudentProfile.GPA));
-
+    void withoutATrainedModelThrows() {
         PlacementSimulationService noModel = new PlacementSimulationService(new PlacementPredictionService());
-        noModel.setStudentProfile(profile);
-        assertThrows(IllegalStateException.class, () -> noModel.simulate(StudentProfile.GPA));
+        assertThrows(IllegalStateException.class, () -> noModel.simulateWhatIf(original, original.copy()));
     }
 }
