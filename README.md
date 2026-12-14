@@ -1,8 +1,6 @@
 # Student Job Placement
 A student job placement prediction system using Random Forest machine learning to predict placement probability, provide personalized improvement recommendations, and simulate how changes to a student's profile affect their placement chances.
 
-CSCI 370 class project: plain Java 25, Swing GUI, JUnit 5 tests. No frameworks.
-
 ## Project layout
 
 ```
@@ -39,12 +37,6 @@ below 2.6 like 2.6 and any GPA above 3.64 like 3.64.
 ## Run the app
 
 Open `code/src/placement/StudentInterface.java` and click the green ▶ next to `main`.
-
-When the window opens, the app trains the Random Forest automatically (about a second) on the
-dataset bundled with it: an 80/20 stratified split with seed 42. The status bar then says
-"Ready". The model is still evaluated on the 20% test set (`ModelEvaluator`: accuracy,
-precision, recall, F1, confusion matrix), but the scores are not shown in the app. Current results:
-79.0% accuracy, 76.9% precision, 71.4% recall, 74.0% F1.
 
 1. Enter your profile on the left and click **Submit Profile**. Values must be inside the
    dataset's ranges (GPA 2.6–3.64, internships 0–2, projects 0–3, workshops 0–3, soft skills
