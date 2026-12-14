@@ -84,6 +84,11 @@ GPA = CGPA × 0.4) and hand-written fake models instead of a mocking library.
 | UT-09 | `RecommendationServiceTest` | `RecommendationService.generateRecommendations()` |
 | UT-10 | `PlacementSimulationServiceTest` | `PlacementSimulationService.simulateWhatIf()` |
 
+`SystemTest` holds the 19 system-wise test scenarios from the test plan, grouped by requirement
+(train, predict, recommendations, What-If). They run through `PlacementController` with the real
+dataset and trained model. Each test checks what the system does today; where that differs from
+the plan's expected result, a `// Plan:` comment explains the difference.
+
 ## Main classes
 
 The code follows the structural UML class diagram. `DecisionTree` and `BootstrapSampler`
