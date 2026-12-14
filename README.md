@@ -1,4 +1,4 @@
-# Student-Job-Placement-
+# Student Job Placement
 A student job placement prediction system using Random Forest machine learning to predict placement probability, provide personalized improvement recommendations, and simulate how changes to a student's profile affect their placement chances.
 
 CSCI 370 class project: plain Java 25, Swing GUI, JUnit 5 tests. No frameworks.
@@ -67,7 +67,7 @@ before this change, click **Reload All Maven Projects** in the Maven tool window
 - Or open the **Maven** tool window > Lifecycle > **test**.
 - Command line (if Maven is installed): `mvn test`
 
-The suite is the unit tests UT-01 to UT-09 from the test plan, including their
+The suite is the unit tests UT-01 to UT-10 from the test plan, including their
 boundary cases. They use the plan's 10-record toy dataset (`tests/src/placement/TestData.java`,
 GPA = CGPA × 0.4) and hand-written fake models instead of a mocking library.
 
@@ -82,6 +82,7 @@ GPA = CGPA × 0.4) and hand-written fake models instead of a mocking library.
 | UT-07 | `PlacementPredictionServiceTest` | `PlacementPredictionService.predict()` |
 | UT-08 | `RecommendationRuleTest` | `RecommendationRule.evaluate()` |
 | UT-09 | `RecommendationServiceTest` | `RecommendationService.generateRecommendations()` |
+| UT-10 | `PlacementSimulationServiceTest` | `PlacementSimulationService.simulateWhatIf()` |
 
 ## Main classes
 
